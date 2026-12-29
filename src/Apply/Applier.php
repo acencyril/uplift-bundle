@@ -26,7 +26,8 @@ use Acencyril\UpliftBundle\Source\AuditReport;
  * If composer cannot resolve every move together, composer.json and composer.lock are
  * put back, and the moves that need no constraint change are tried alone. A security fix
  * is never held back by another move: when composer or the tests refuse the whole, the
- * moves that fix a published flaw are tried by themselves.
+ * moves that fix a published flaw are tried by themselves, then one by one when composer
+ * still refuses them.
  */
 final class Applier
 {
@@ -105,6 +106,37 @@ final class Applier
             if ($ok) {
                 $result->dropped = self::without($moves, $fixing);
                 $moves = $fixing;
+            } else {
+                $this->restore($jsonFile, $json, $lockFile, $lock);
+            }
+        }
+        if (!$ok && \count($fixing) > 1) {
+            // One package composer cannot move must not hold back the fixes of all the others.
+            $result->notes[] = 'Trying the security fixes one by one.';
+            $kept = [];
+            foreach ($fixing as $m) {
+                $this->restore($jsonFile, $json, $lockFile, $lock);
+                $result->rewrites = [];
+                if ($this->attempt($project, [...$kept, $m], $result)) {
+                    $kept[] = $m;
+                }
+            }
+            if ([] !== $kept) {
+                if (\in_array($m, $kept, true)) {
+                    $ok = true;
+                } else {
+                    $this->restore($jsonFile, $json, $lockFile, $lock);
+                    $result->rewrites = [];
+                    $ok = $this->attempt($project, $kept, $result);
+                }
+            }
+            if ($ok) {
+                $result->dropped = self::without($moves, $kept);
+                $moves = $kept;
+                $refused = array_map(static fn (Move $m) => $m->package, self::without($fixing, $kept));
+                if ([] !== $refused) {
+                    $result->notes[] = sprintf('Composer refused these fixes, to look at by hand: %s.', implode(', ', $refused));
+                }
             } else {
                 $this->restore($jsonFile, $json, $lockFile, $lock);
             }
@@ -329,9 +361,38 @@ final class Applier
             array_push($cmd, '--with-dependencies', '--no-interaction', '--no-progress');
         }
         $run = $this->runner->run($cmd, $project->dir, 1800);
+        // A package that wants the exact version of its sibling (scheb/2fa-totp and scheb/2fa-bundle)
+        // stays locked unless it is named too: composer says which one, so name it and ask again.
+        $along = [];
+        for ($i = 0; $i < 5 && !$run->ok() && [] !== $names; ++$i) {
+            $locked = array_values(array_diff(self::lockedOut($run->output), $names, $along));
+            if ([] === $locked) {
+                break;
+            }
+            array_push($along, ...$locked);
+            array_splice($cmd, 2, 0, $locked);
+            file_put_contents($project->dir.'/composer.json', $text);
+            $run = $this->runner->run($cmd, $project->dir, 1800);
+        }
+        if ($run->ok() && [] !== $along) {
+            $result->notes[] = sprintf('Moved along because composer needed it: %s.', implode(', ', $along));
+        }
         $result->step('composer', $run->ok() ? 'done' : 'failed', implode(' ', $cmd), $run->exitCode, $run->tail());
 
         return $run->ok();
+    }
+
+    /**
+     * The packages composer kept in place, so that it could not resolve the update: "- a/b is locked
+     * to version 1.2.3 and an update of this package was not requested."
+     *
+     * @return list<string>
+     */
+    private static function lockedOut(string $output): array
+    {
+        preg_match_all('#^\s*- ([a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*) is locked to version \S+ and an update of this package was not requested#mi', $output, $m);
+
+        return array_values(array_unique(array_map('strtolower', $m[1])));
     }
 
     private function rewritePhp(string $text, ComposerProject $project, Move $m, ApplyResult $result): string

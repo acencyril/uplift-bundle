@@ -171,7 +171,9 @@ Does the `apply` moves:
 2. runs `composer update` for the moved packages only, each pinned to its target
    (`--with vendor/package:1.2.3 --with-dependencies`). If composer cannot resolve
    every move together, both files are put back and the moves that keep their
-   constraints are tried alone; if that fails too, nothing changes;
+   constraints are tried alone, then the security fixes alone, then one by one; if that
+   fails too, nothing changes. A sibling composer keeps locked is moved along when the
+   update needs it;
 3. runs Rector (`vendor/bin/rector process`) when the project has `rector.php`
    (`--no-rector` to skip);
 4. runs `UPLIFT_TEST_COMMAND`;

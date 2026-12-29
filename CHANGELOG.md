@@ -6,6 +6,12 @@ versioning follows [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- One package composer could not move held back every security fix of the run. The fixes are now tried
+  one by one when composer refuses them together, and the report names the ones to look at by hand.
+- A package that wants the exact version of its sibling (`scheb/2fa-totp` and `scheb/2fa-bundle`) made
+  composer refuse the update: Uplift now names it too and asks again.
+
 ### Added
 - A test that the version number is the same in `ReportWriter::VERSION`, the newest
   `CHANGELOG.md` heading and `composer.json` `extra.branch-alias`.

@@ -203,6 +203,39 @@ final class SecurityTest extends TestCase
         self::assertStringContainsString('was NOT checked', implode("\n", $result->notes));
     }
 
+    public function testASiblingComposerKeepsLockedIsNamedAndTheUpdateAskedAgain(): void
+    {
+        $refusal = "Your requirements could not be resolved to an installable set of packages.\n\n  Problem 1\n    - egulias/lexer-extra is locked to version v7.14.0 and an update of this package was not requested.\n";
+        $runner = new FakeRunner(['composer update' => [new RunResult(2, $refusal), 0], 'composer audit' => new RunResult(0, self::CLEAN)]);
+        $result = $this->apply([], $runner);
+        self::assertSame('passed', $result->status);
+        self::assertCount(2, $result->applied, 'both fixes are kept');
+        self::assertStringStartsWith('composer update egulias/lexer-extra egulias/email-validator twig/twig --with ', $runner->commands[1]);
+        self::assertContains('Moved along because composer needed it: egulias/lexer-extra.', $result->notes);
+    }
+
+    public function testComposerRefusingAgainAndAgainStops(): void
+    {
+        $refusal = new RunResult(2, "    - a/b is locked to version 1.0 and an update of this package was not requested.\n");
+        $runner = new FakeRunner(['composer update' => $refusal]);
+        $lock = file_get_contents($this->dir.'/composer.lock');
+        $result = $this->apply([], $runner);
+        self::assertSame('composer_failed', $result->status);
+        self::assertSame($lock, file_get_contents($this->dir.'/composer.lock'));
+        self::assertLessThan(10, \count($runner->commands));
+    }
+
+    public function testOnePackageComposerRefusesDoesNotHoldBackTheOtherFixes(): void
+    {
+        $runner = new FakeRunner(['twig/twig' => 1, 'composer audit' => new RunResult(1, self::audit(['twig/twig' => '*']))]);
+        $result = $this->apply([], $runner);
+        self::assertSame('passed', $result->status);
+        self::assertSame(['egulias/email-validator'], array_map(static fn (Move $m) => $m->package, $result->applied));
+        self::assertSame(['twig/twig'], array_map(static fn (Move $m) => $m->package, $result->dropped));
+        self::assertContains('Composer refused these fixes, to look at by hand: twig/twig.', $result->notes);
+        self::assertSame(['twig/twig'], $result->flawsLeft);
+    }
+
     public function testAFixWhoseTestsFailIsNotCalledPassed(): void
     {
         $result = $this->apply([], new FakeRunner(['vendor/bin/phpunit' => 1]));
