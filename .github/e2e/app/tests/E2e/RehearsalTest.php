@@ -46,7 +46,7 @@ final class RehearsalTest extends WebTestCase
         $article = $crawler->filter('#change-'.$id);
         $text = $article->text();
         self::assertStringContainsString('Dependency upgrades', $text);
-        self::assertMatchesRegularExpression('#symfony/\* 7\.3\.\d+ -> 7\.4\.\d+ \(minor\)#', $text);
+        self::assertMatchesRegularExpression('#symfony/\* 7\.3\.\d+ -> 7\.4\.\d+ \(minor(, security)?\)#', $text);
         self::assertSame('To decide', $uplift[0]['state']);
         self::assertSame('Tests passed', $uplift[0]['tests']);
 
