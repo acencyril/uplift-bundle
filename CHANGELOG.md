@@ -6,6 +6,10 @@ versioning follows [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- A test that the version number is the same in `ReportWriter::VERSION`, the newest
+  `CHANGELOG.md` heading and `composer.json` `extra.branch-alias`.
+
 ## [0.7.0-beta1] — 2026-12-29
 
 ### Added
