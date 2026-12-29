@@ -28,8 +28,8 @@ Only the latest minor version receives security fixes.
 
 | Version | Supported |
 |---------|-----------|
-| 0.6.x   | ✅        |
-| < 0.6   | ❌        |
+| 0.7.x   | ✅        |
+| < 0.7   | ❌        |
 
 Uplift runs on PHP 8.1 to 8.5 and Symfony 6.4, 7.x and 8.x. On each push the tests run on
 PHP 8.1 / Symfony 6.4, PHP 8.2 / Symfony 7.4, PHP 8.3 / Symfony 7.4, PHP 8.4 / Symfony 8 and
