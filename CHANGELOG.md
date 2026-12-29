@@ -6,6 +6,8 @@ versioning follows [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.0-beta1] — 2026-12-29
+
 ### Added
 - `UPLIFT_SECURITY` (`off` by default, `patch`, `minor`): a package with a published flaw
   (`composer audit`) moves to the release that fixes it, whatever the other levels say, packages the
