@@ -76,7 +76,8 @@ final class CommandTest extends TestCase
         self::assertSame('8.3', $data['policy']['php_max']);
         self::assertSame('above UPLIFT_PHP_MAX=8.3', $data['moves'][1]['reason']);
         $runner = $this->kernel?->getContainer()->get(FakeRunner::class);
-        self::assertSame(['composer outdated --direct --format=json --no-interaction'], $runner->commands);
+        self::assertSame(['composer outdated --direct --format=json --no-interaction', 'composer audit --locked --format=json --no-interaction'], $runner->commands);
+        self::assertContains('composer audit gave no answer: the published flaws were NOT checked.', $data['notes'], 'silence is never taken for "clean"');
     }
 
     public function testPlanRefusesAnUnknownFormat(): void

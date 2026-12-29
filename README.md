@@ -47,6 +47,7 @@ a code change:
 | `UPLIFT_PHP` | `off`, `patch`, `minor`, `major` | `patch` | the PHP the project targets |
 | `UPLIFT_SYMFONY` | same | `patch` | the `symfony/*` packages held to the framework's `X.Y.*` |
 | `UPLIFT_PACKAGES` | same | `patch` | every other package |
+| `UPLIFT_SECURITY` | `off`, `patch`, `minor` | `off` | how far a package with a published flaw may move to its fix (see [Published flaws](#published-flaws)) |
 | `UPLIFT_PHP_MAX` | a branch, e.g. `8.1` | none | a hard ceiling for PHP (see below) |
 | `UPLIFT_OWN_VENDOR` | vendors, comma-separated, or `none` | none | packages you publish yourself, e.g. `acme` (see [Your own packages](#your-own-packages)) |
 | `UPLIFT_TEST_COMMAND` | a shell command | `vendor/bin/phpunit` | what says the upgrade works; empty: no tests |
@@ -58,6 +59,25 @@ A level is the largest move done automatically. Anything larger is **proposed** 
 report and waits for a person. With the defaults, patches are applied and every minor
 or major is proposed only. A wrong value (`UPLIFT_PHP=all`) is an error, never a
 silent default.
+
+### Published flaws
+
+`UPLIFT_PACKAGES=patch` leaves a gap: a fix that ships in a minor (Twig 3.31 -> 3.32) is only
+proposed, and a package another one brings in is never looked at. `UPLIFT_SECURITY=minor` closes it.
+Uplift runs `composer audit` and, for each package with a published flaw, **whatever the levels
+above say and whether or not you require it yourself**:
+
+- takes the smallest step that fixes it: the latest safe release of the installed minor, else of
+  the nearest minor above;
+- never takes a major, nor another minor below 1.0; Symfony's components stay on the framework's
+  `X.Y`. When only such a step fixes the flaw, the report says so;
+- when composer or your tests refuse the run as a whole, tries the security fixes alone;
+- runs `composer audit` again afterwards and writes what is left.
+
+At `off` (the default) the flaws are listed as proposals and nothing moves for them. When
+`composer audit` cannot answer, the report says that nothing was checked: it never reads silence
+as "no flaw". No AI and no account are involved: Composer reads Packagist's public list. Like any
+move, a fix is only as sure as your tests.
 
 ### Your own packages
 
@@ -296,7 +316,7 @@ defaults.
 
 > The recipe published there today is the one of Uplift 0.1: it writes
 > `UPLIFT_OWN_VENDOR=acencyril` and lacks the newer variables. The 0.6 recipe is in this
-> repository ([`recipe-contrib/`](recipe-contrib/acencyril/uplift-bundle/0.6)) and waits to
+> repository ([`recipe-contrib/`](recipe-contrib/acencyril/uplift-bundle/0.7)) and waits to
 > be merged there. Until then, after a Flex install, set `UPLIFT_OWN_VENDOR` to your own
 > vendor or leave it empty.
 

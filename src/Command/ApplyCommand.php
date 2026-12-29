@@ -40,13 +40,14 @@ final class ApplyCommand extends Command
             ->addOption('rehearsal', null, InputOption::VALUE_REQUIRED, 'also add this run to a Rehearsal changes file (e.g. .rehearsal/changes.json)')
             ->addOption('outdated', null, InputOption::VALUE_REQUIRED, 'a saved "composer outdated --direct --format=json" instead of running it')
             ->addOption('no-outdated', null, InputOption::VALUE_NONE, 'do not run composer outdated (Packagist only)')
+            ->addOption('no-audit', null, InputOption::VALUE_NONE, 'do not run composer audit (the published flaws are not looked at)')
             ->addOption('adopt', null, InputOption::VALUE_NONE, 'then look for the new features of the installed versions (as uplift:adopt), and after a move whose tests passed, rewrite those UPLIFT_ADOPT=apply allows');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
-        $plan = $this->uplift->plan($input->getOption('outdated'), !$input->getOption('no-outdated'));
+        $plan = $this->uplift->plan($input->getOption('outdated'), !$input->getOption('no-outdated'), !$input->getOption('no-audit'));
         $result = $this->applier->apply(new ComposerProject($this->uplift->projectDir()), $plan, [
             'branch' => $input->getOption('branch'),
             'commit' => (bool) $input->getOption('commit'),

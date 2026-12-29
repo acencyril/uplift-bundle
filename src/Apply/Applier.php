@@ -12,6 +12,7 @@ use Acencyril\UpliftBundle\Plan\Move;
 use Acencyril\UpliftBundle\Plan\Plan;
 use Acencyril\UpliftBundle\Runner\Runner;
 use Acencyril\UpliftBundle\Semver\Version;
+use Acencyril\UpliftBundle\Source\AuditReport;
 
 /**
  * Does the moves the policy allows, in the working tree: rewrites composer.json where a
@@ -23,7 +24,9 @@ use Acencyril\UpliftBundle\Semver\Version;
  * project's.
  *
  * If composer cannot resolve every move together, composer.json and composer.lock are
- * put back, and the moves that need no constraint change are tried alone.
+ * put back, and the moves that need no constraint change are tried alone. A security fix
+ * is never held back by another move: when composer or the tests refuse the whole, the
+ * moves that fix a published flaw are tried by themselves.
  */
 final class Applier
 {
@@ -78,6 +81,7 @@ final class Applier
         $json = $project->text();
         $lock = is_file($lockFile) ? (string) file_get_contents($lockFile) : null;
 
+        $fixing = array_values(array_filter($moves, static fn (Move $m) => [] !== $m->fixes));
         $ok = $this->attempt($project, $moves, $result);
         if (!$ok) {
             $this->restore($jsonFile, $json, $lockFile, $lock);
@@ -92,6 +96,17 @@ final class Applier
                 } else {
                     $this->restore($jsonFile, $json, $lockFile, $lock);
                 }
+            }
+        }
+        if (!$ok && [] !== $fixing && \count($fixing) < \count($moves)) {
+            $result->notes[] = 'Trying the security fixes alone.';
+            $result->rewrites = [];
+            $ok = $this->attempt($project, $fixing, $result);
+            if ($ok) {
+                $result->dropped = self::without($moves, $fixing);
+                $moves = $fixing;
+            } else {
+                $this->restore($jsonFile, $json, $lockFile, $lock);
             }
         }
         if (!$ok) {
@@ -128,6 +143,23 @@ final class Applier
             $run = $this->runner->run($test, $dir, 3600);
             $result->step('tests', $run->ok() ? 'passed' : 'failed', $test, $run->exitCode, $run->tail());
             $result->status = $run->ok() ? 'passed' : 'tests_failed';
+            $kept = array_values(array_filter($moves, static fn (Move $m) => [] !== $m->fixes));
+            if (!$run->ok() && [] !== $kept && \count($kept) < \count($moves)) {
+                if ([] !== $result->rector['files']) {
+                    $result->notes[] = 'The security fixes were not tried alone: Rector had already rewritten files for the other moves.';
+                } else {
+                    $moves = $this->securityAlone($project, $moves, $kept, $result, $test, [$jsonFile, $json, $lockFile, $lock]);
+                }
+            }
+        }
+        if (\in_array($result->status, ['passed', 'untested'], true) && [] !== array_filter($moves, static fn (Move $m) => [] !== $m->fixes)) {
+            $left = AuditReport::fromOutput($this->runner->run([$this->composer, 'audit', '--locked', '--format=json', '--no-interaction'], $dir, 300)->output);
+            $result->flawsLeft = $left?->packages();
+            $result->notes[] = match (true) {
+                null === $left => 'composer audit gave no answer after the move: what is left was NOT checked.',
+                [] === $left->packages() => 'composer audit after the move: no published flaw left.',
+                default => sprintf('composer audit after the move: %d published flaw(s) left in %s.', $left->count(), implode(', ', $left->packages())),
+            };
         }
         if (null !== $plan->phpAfter && Version::parse(preg_replace('/[-+].*$/', '', \PHP_VERSION) ?? '')?->branch() !== $plan->phpAfter->branch()) {
             $result->notes[] = sprintf('The project targets PHP %s and these steps ran on PHP %s: run the tests on the target PHP too (and update the runtime image).', $plan->phpAfter->branch(), \PHP_VERSION);
@@ -145,6 +177,57 @@ final class Applier
         }
 
         return $result;
+    }
+
+    /**
+     * The tests refused everything together: the other moves are put back and the security
+     * fixes get their own run of the tests.
+     *
+     * @param list<Move>                               $moves
+     * @param list<Move>                               $kept
+     * @param array{string, string, string, ?string}   $before composer.json and composer.lock: file, text, file, text
+     *
+     * @return list<Move> what is in place now
+     */
+    private function securityAlone(ComposerProject $project, array $moves, array $kept, ApplyResult $result, string $test, array $before): array
+    {
+        $failed = $result->steps['tests'];
+        $this->restore(...$before);
+        $result->rewrites = [];
+        $result->dropped = array_values([...$result->dropped, ...self::without($moves, $kept)]);
+        $result->applied = $kept;
+        if (!$this->attempt($project, $kept, $result)) {
+            $this->restore(...$before);
+            $result->status = 'composer_failed';
+            $result->applied = $result->rewrites = [];
+            $result->notes[] = 'The tests failed with every move, and composer could not take the security fixes alone. composer.json and composer.lock are back as they were.';
+
+            return [];
+        }
+        if (null !== $before[3]) {
+            $result->lockChanges = self::lockDiff($before[3], is_file($before[2]) ? (string) file_get_contents($before[2]) : '');
+        }
+        $run = $this->runner->run($test, $project->dir, 3600);
+        $result->steps['tests_all_moves'] = $failed;
+        unset($result->steps['tests']);
+        $result->step('tests', $run->ok() ? 'passed' : 'failed', $test, $run->exitCode, $run->tail());
+        $result->status = $run->ok() ? 'passed' : 'tests_failed';
+        $result->notes[] = $run->ok()
+            ? 'The tests failed with every move together and pass with the security fixes alone: only those are kept.'
+            : 'The tests fail with the security fixes alone too.';
+
+        return $kept;
+    }
+
+    /**
+     * @param list<Move> $moves
+     * @param list<Move> $kept
+     *
+     * @return list<Move>
+     */
+    private static function without(array $moves, array $kept): array
+    {
+        return array_values(array_filter($moves, static fn (Move $m) => !\in_array($m, $kept, true)));
     }
 
     /**

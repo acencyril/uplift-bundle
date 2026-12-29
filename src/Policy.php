@@ -11,6 +11,9 @@ namespace Acencyril\UpliftBundle;
  *   UPLIFT_PHP           off|patch|minor|major, for the PHP the project targets (default patch)
  *   UPLIFT_SYMFONY       off|patch|minor|major, for the symfony/* packages that follow the framework (default patch)
  *   UPLIFT_PACKAGES      off|patch|minor|major, for every other package (default patch)
+ *   UPLIFT_SECURITY      off|patch|minor: how far a package with a published flaw (composer audit)
+ *                        may move to the release that fixes it, whatever the levels above say,
+ *                        packages you do not require yourself included. Never a major (default off)
  *   UPLIFT_PHP_MAX       a PHP branch never to go above, e.g. 8.1 (default: none)
  *   UPLIFT_OWN_VENDOR    vendors you publish yourself, comma-separated (default: none)
  *   UPLIFT_TEST_COMMAND  the command that says the upgrade works (default vendor/bin/phpunit)
@@ -37,7 +40,7 @@ final class Policy
 {
     public const OWN_VENDOR_FLOOR = Level::Minor;
     public const ADOPT = ['off', 'propose', 'apply'];
-    public const VARIABLES = ['UPLIFT_ENABLED', 'UPLIFT_PHP', 'UPLIFT_SYMFONY', 'UPLIFT_PACKAGES', 'UPLIFT_PHP_MAX', 'UPLIFT_OWN_VENDOR', 'UPLIFT_TEST_COMMAND', 'UPLIFT_ADOPT', 'UPLIFT_ADOPT_SKIP', 'UPLIFT_ADOPT_OPT_IN', 'UPLIFT_SKIP', 'UPLIFT_HUMAN_VALIDATION'];
+    public const VARIABLES = ['UPLIFT_ENABLED', 'UPLIFT_PHP', 'UPLIFT_SYMFONY', 'UPLIFT_PACKAGES', 'UPLIFT_SECURITY', 'UPLIFT_PHP_MAX', 'UPLIFT_OWN_VENDOR', 'UPLIFT_TEST_COMMAND', 'UPLIFT_ADOPT', 'UPLIFT_ADOPT_SKIP', 'UPLIFT_ADOPT_OPT_IN', 'UPLIFT_SKIP', 'UPLIFT_HUMAN_VALIDATION'];
 
     /**
      * @param list<string> $ownVendors
@@ -58,7 +61,11 @@ final class Policy
         public readonly array $adoptOptIn = [],
         public readonly array $skip = [],
         public readonly bool $humanValidation = true,
+        public readonly Level $security = Level::Off,
     ) {
+        if (Level::Major === $security) {
+            throw new \InvalidArgumentException('UPLIFT_SECURITY must be off, patch or minor: a major is never taken on its own.');
+        }
         if (!\in_array($adopt, self::ADOPT, true)) {
             throw new \InvalidArgumentException(sprintf('UPLIFT_ADOPT must be off, propose or apply, "%s" given.', $adopt));
         }
@@ -107,6 +114,7 @@ final class Policy
             $optIn,
             array_values(array_unique($skip)),
             !\in_array($human, ['0', 'false'], true),
+            Level::fromSetting('UPLIFT_SECURITY', $get('UPLIFT_SECURITY'), Level::Off),
         );
     }
 
@@ -147,6 +155,7 @@ final class Policy
             'php' => $this->php->value,
             'symfony' => $this->symfony->value,
             'packages' => $this->packages->value,
+            'security' => $this->security->value,
             'own_vendor' => $this->ownVendors,
             'own_vendor_level' => $this->levelFor('own')->value,
             'php_max' => $this->phpMax,

@@ -8,6 +8,7 @@ use Acencyril\UpliftBundle\Composer\ComposerProject;
 use Acencyril\UpliftBundle\Plan\Plan;
 use Acencyril\UpliftBundle\Plan\Planner;
 use Acencyril\UpliftBundle\Runner\Runner;
+use Acencyril\UpliftBundle\Source\AuditReport;
 use Acencyril\UpliftBundle\Source\OutdatedReport;
 
 /** Reads the project and builds its plan; shared by uplift:plan and uplift:apply. */
@@ -36,8 +37,9 @@ final class Uplift
     /**
      * @param string|null $outdatedFile a saved `composer outdated --direct --format=json`; null runs it
      * @param bool        $outdated     false skips composer outdated (Packagist alone)
+     * @param bool        $audit        false skips composer audit: the published flaws are not looked at
      */
-    public function plan(?string $outdatedFile = null, bool $outdated = true): Plan
+    public function plan(?string $outdatedFile = null, bool $outdated = true, bool $audit = true): Plan
     {
         $project = new ComposerProject($this->projectDir);
         $report = null;
@@ -57,7 +59,14 @@ final class Uplift
                 $notes[] = 'composer outdated failed: '.$run->tail(3);
             }
         }
-        $plan = $this->planner->plan($project, $this->policy, $report, $this->runtimePhp);
+        $flaws = null;
+        if ($audit && $project->hasLock()) {
+            $flaws = AuditReport::fromOutput($this->runner->run([$this->composer, 'audit', '--locked', '--format=json', '--no-interaction'], $this->projectDir, 300)->output);
+            if (null === $flaws) {
+                $notes[] = 'composer audit gave no answer: the published flaws were NOT checked.';
+            }
+        }
+        $plan = $this->planner->plan($project, $this->policy, $report, $this->runtimePhp, $flaws);
 
         return [] === $notes ? $plan : new Plan($plan->policy, $plan->moves, array_merge($notes, $plan->notes), $plan->php, $plan->phpAfter);
     }

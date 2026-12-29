@@ -21,6 +21,7 @@ final class Move
     /**
      * @param list<string> $members the packages moved together ("symfony/*")
      * @param list<string> $later   the next steps, one per later run (7.4 now; then 8.1)
+     * @param list<string> $fixes   the published flaws this move fixes (CVE or advisory ids)
      */
     public function __construct(
         public readonly string $package,
@@ -35,7 +36,14 @@ final class Move
         public readonly array $members = [],
         public readonly ?string $requiresPhp = null,
         public readonly array $later = [],
+        public readonly array $fixes = [],
     ) {
+    }
+
+    /** @param list<string> $fixes */
+    public function fixing(array $fixes): self
+    {
+        return new self($this->package, $this->category, $this->from, $this->to, $this->level, $this->decision, $this->reason, $this->constraintFrom, $this->constraintTo, $this->members, $this->requiresPhp, $this->later, $fixes);
     }
 
     /** Whether composer.json has to change for this move. */
@@ -60,6 +68,7 @@ final class Move
             'members' => $this->members,
             'requires_php' => $this->requiresPhp,
             'later' => $this->later,
+            'fixes' => $this->fixes,
         ];
     }
 }

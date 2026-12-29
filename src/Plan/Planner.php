@@ -10,6 +10,7 @@ use Acencyril\UpliftBundle\Level;
 use Acencyril\UpliftBundle\Policy;
 use Acencyril\UpliftBundle\Semver\Constraint;
 use Acencyril\UpliftBundle\Semver\Version;
+use Acencyril\UpliftBundle\Source\AuditReport;
 use Acencyril\UpliftBundle\Source\OutdatedReport;
 use Acencyril\UpliftBundle\Source\PhpBranch;
 use Acencyril\UpliftBundle\Source\PhpReleaseSource;
@@ -33,6 +34,8 @@ use Acencyril\UpliftBundle\Source\ReleaseSource;
  * ("apply"), a larger one that works but goes past the policy ("propose"), and a still
  * larger one that cannot be done ("blocked"). The steps after it are listed on each move
  * ("later"), for the next runs.
+ *
+ * Then the published flaws (composer audit): see security().
  */
 final class Planner
 {
@@ -42,7 +45,7 @@ final class Planner
     {
     }
 
-    public function plan(ComposerProject $project, Policy $policy, ?OutdatedReport $outdated = null, string $runtimePhp = \PHP_VERSION): Plan
+    public function plan(ComposerProject $project, Policy $policy, ?OutdatedReport $outdated = null, string $runtimePhp = \PHP_VERSION, ?AuditReport $audit = null): Plan
     {
         $outdated ??= new OutdatedReport();
         $notes = [];
@@ -151,11 +154,111 @@ final class Planner
             }
         }
 
+        if (null !== $audit) {
+            $moves = $this->security($project, $policy, $outdated, $audit, $moves, $group[1] ?? [], $phpProblem, $notes);
+        }
+
         if (!$policy->enabled) {
             $notes[] = 'UPLIFT_ENABLED is not 1: uplift:apply changes nothing.';
         }
 
         return new Plan($policy, $moves, $notes, $current, $phpAfter);
+    }
+
+    /**
+     * The packages with a published flaw, the ones the project does not require itself
+     * included. A move already allowed that lands on a safe release is kept as it is (and
+     * says what it fixes). Otherwise UPLIFT_SECURITY decides, whatever the other levels say:
+     * the smallest step that fixes, i.e. the latest safe release of the installed minor, else
+     * of the nearest minor above. Never a major, and below 1.0 never another minor (that is
+     * the breaking level there). The components on the framework's line stay on that line.
+     *
+     * @param list<Move>                $moves
+     * @param list<string>              $framework  the packages held to the framework's X.Y.*
+     * @param callable(?string): ?string $phpProblem
+     * @param list<string>              $notes
+     *
+     * @return list<Move>
+     */
+    private function security(ComposerProject $project, Policy $policy, OutdatedReport $outdated, AuditReport $audit, array $moves, array $framework, callable $phpProblem, array &$notes): array
+    {
+        $requirements = $project->requirements();
+        $line = null;
+        foreach ($framework as $member) {
+            $line ??= $project->installed($member)?->branch();
+        }
+        foreach ($audit->packages() as $name) {
+            $from = $project->installed($name);
+            if (null === $from) {
+                $notes[] = sprintf('%s has a published flaw and is not installed at a stable version: update it by hand.', $name);
+                continue;
+            }
+            $ids = $audit->ids($name);
+            $onLine = str_starts_with($name, 'symfony/') && null !== $line && $from->branch() === $line;
+
+            // already fixed by a move of this run?
+            $held = null;
+            foreach ($moves as $i => $m) {
+                if ('apply' === $m->decision && ($m->package === $name || ('symfony' === $m->category && $onLine))) {
+                    $held = $i;
+                }
+            }
+            if (null !== $held && $audit->safe($name, $moves[$held]->to)) {
+                $moves[$held] = $moves[$held]->fixing(array_values(array_unique([...$moves[$held]->fixes, ...$ids])));
+                continue;
+            }
+
+            $constraint = $requirements[$name]['constraint'] ?? null;
+            $category = $policy->isOwn($name) ? 'own' : 'other';
+            $what = sprintf('fixes %s%s', self::ids($ids), '' !== $audit->severity($name) ? ' ('.$audit->severity($name).')' : '');
+            $fix = $blocked = $beyond = null;
+            $releases = array_filter(self::withoutSkipped($this->releases($name, $outdated, $notes), $onLine ? 'symfony' : $name, $policy, $notes),
+                static fn (Release $r) => $r->version->greaterThan($from) && $audit->safe($name, $r->version));
+            // nearest line first, its latest release first
+            usort($releases, static fn (Release $a, Release $b) => [$a->version->major, $a->version->minor, -$a->version->patch] <=> [$b->version->major, $b->version->minor, -$b->version->patch]);
+            foreach ($releases as $r) {
+                $level = $from->levelTo($r->version);
+                if (null === $level) {
+                    continue;
+                }
+                if (Level::Major === $level || (Level::Minor === $level && ($onLine || 0 === $from->major))) {
+                    $beyond ??= $r;
+                    continue;
+                }
+                $why = $phpProblem($r->php)
+                    ?? (null !== $constraint && null === ConstraintRewriter::rewrite($constraint, $r->version) ? sprintf('the constraint "%s" cannot be widened automatically', $constraint) : null);
+                if (null !== $why) {
+                    $blocked ??= [$r, $level, $why];
+                    continue;
+                }
+                $fix = [$r, $level];
+                break;
+            }
+            if (null !== $fix) {
+                [$r, $level] = $fix;
+                $allowed = $policy->security->allows($level);
+                if ($allowed) {
+                    // this run fixes the flaw first: a larger move of the same package waits
+                    $moves = array_values(array_filter($moves, static fn (Move $m) => $m->package !== $name || 'apply' !== $m->decision));
+                }
+                $moves[] = new Move($name, $category, $from, $r->version, $level, $allowed ? 'apply' : 'propose',
+                    $allowed ? $what : sprintf('%s; UPLIFT_SECURITY=%s: a %s move waits for a decision', $what, $policy->security->value, $level->value),
+                    $constraint, null !== $constraint ? ConstraintRewriter::rewrite($constraint, $r->version) : null, [], $r->php, [], $ids);
+            } elseif (null !== $blocked) {
+                $moves[] = new Move($name, $category, $from, $blocked[0]->version, $blocked[1], 'blocked', $what.', but '.$blocked[2], $constraint, null, [], $blocked[0]->php, [], $ids);
+            } else {
+                $notes[] = sprintf('%s %s has a published flaw (%s): %s.', $name, $from, self::ids($ids),
+                    null !== $beyond ? sprintf('only %s fixes it, a step Uplift never takes on its own', $beyond->version) : 'no release fixes it yet');
+            }
+        }
+
+        return $moves;
+    }
+
+    /** @param list<string> $ids */
+    private static function ids(array $ids): string
+    {
+        return implode(', ', \array_slice($ids, 0, 3)).(\count($ids) > 3 ? sprintf(' and %d more', \count($ids) - 3) : '');
     }
 
     /**

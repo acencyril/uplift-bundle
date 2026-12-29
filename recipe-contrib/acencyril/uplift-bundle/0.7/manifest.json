@@ -10,10 +10,12 @@
     "env": {
         "#1": "What Uplift may move on its own: off, patch, minor or major. Anything larger is proposed in the report.",
         "#2": "UPLIFT_PHP_MAX: a PHP branch never to go above (e.g. 8.1 on a server held to it). Empty: no ceiling.",
+        "#8": "UPLIFT_SECURITY: off, patch or minor. How far a package with a published flaw (composer audit) may move to its fix, whatever the levels below say, packages you do not require yourself included. Never a major.",
         "UPLIFT_ENABLED": "0",
         "UPLIFT_PHP": "patch",
         "UPLIFT_SYMFONY": "patch",
         "UPLIFT_PACKAGES": "patch",
+        "UPLIFT_SECURITY": "off",
         "UPLIFT_PHP_MAX": "",
         "#3": "UPLIFT_OWN_VENDOR: the Composer vendors you publish yourself (e.g. acme, comma-separated); their packages move up to a minor on their own. Empty: none.",
         "UPLIFT_OWN_VENDOR": "",

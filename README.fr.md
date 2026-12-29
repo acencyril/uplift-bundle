@@ -48,6 +48,7 @@ changer le code :
 | `UPLIFT_PHP` | `off`, `patch`, `minor`, `major` | `patch` | le PHP visé par le projet |
 | `UPLIFT_SYMFONY` | idem | `patch` | les paquets `symfony/*` tenus au `X.Y.*` du framework |
 | `UPLIFT_PACKAGES` | idem | `patch` | tous les autres paquets |
+| `UPLIFT_SECURITY` | `off`, `patch`, `minor` | `off` | jusqu'où un paquet touché par une faille publiée peut monter vers son correctif (voir [Failles publiées](#failles-publiées)) |
 | `UPLIFT_PHP_MAX` | une branche, ex. `8.1` | aucun | un plafond strict pour PHP (voir plus bas) |
 | `UPLIFT_OWN_VENDOR` | des vendors séparés par des virgules, ou `none` | aucun | les paquets que vous publiez vous-même, ex. `acme` (voir [Vos propres paquets](#vos-propres-paquets)) |
 | `UPLIFT_TEST_COMMAND` | une commande shell | `vendor/bin/phpunit` | ce qui dit que la mise à jour marche ; vide : pas de tests |
@@ -59,6 +60,25 @@ Un niveau est la plus grande montée faite automatiquement. Au-delà, la montée
 **proposée** dans le rapport et attend une personne. Avec les défauts, les patchs sont
 appliqués et toute mineure ou majeure est seulement proposée. Une valeur fausse
 (`UPLIFT_PHP=all`) est une erreur, jamais un défaut silencieux.
+
+### Failles publiées
+
+`UPLIFT_PACKAGES=patch` laisse un trou : un correctif livré dans une version mineure (Twig 3.31 -> 3.32)
+est seulement proposé, et un paquet amené par un autre n'est jamais regardé. `UPLIFT_SECURITY=minor` le
+comble. Uplift lance `composer audit` et, pour chaque paquet touché par une faille publiée, **quels que
+soient les niveaux ci-dessus, que vous le demandiez vous-même ou non** :
+
+- il prend le plus petit pas qui corrige : la dernière version saine de la mineure installée, sinon de
+  la mineure suivante la plus proche ;
+- jamais une majeure, ni une autre mineure sous 1.0 ; les composants Symfony restent sur le `X.Y` du
+  framework. Quand seul un tel pas corrige la faille, le rapport le dit ;
+- si composer ou vos tests refusent l'ensemble, il essaie les correctifs de sécurité seuls ;
+- il relance `composer audit` à la fin et écrit ce qui reste.
+
+À `off` (par défaut), les failles sont listées comme propositions et rien ne bouge pour elles. Si
+`composer audit` ne répond pas, le rapport dit que rien n'a été vérifié. Aucune IA, aucun compte :
+Composer lit la liste publique de Packagist. Comme pour toute mise à jour, un correctif vaut ce que
+valent vos tests.
 
 ### Vos propres paquets
 
@@ -305,7 +325,7 @@ prudents.
 
 > La recette publiée là-bas aujourd'hui est celle d'Uplift 0.1 : elle écrit
 > `UPLIFT_OWN_VENDOR=acencyril` et n'a pas les variables plus récentes. La recette 0.6 est
-> dans ce dépôt ([`recipe-contrib/`](recipe-contrib/acencyril/uplift-bundle/0.6)) et attend
+> dans ce dépôt ([`recipe-contrib/`](recipe-contrib/acencyril/uplift-bundle/0.7)) et attend
 > d'y être fusionnée. D'ici là, après une installation par Flex, mettez dans
 > `UPLIFT_OWN_VENDOR` votre propre vendor, ou laissez-le vide.
 

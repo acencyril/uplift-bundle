@@ -6,6 +6,17 @@ versioning follows [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- `UPLIFT_SECURITY` (`off` by default, `patch`, `minor`): a package with a published flaw
+  (`composer audit`) moves to the release that fixes it, whatever the other levels say, packages the
+  project does not require itself included. Never a major. When composer or the tests refuse the run
+  as a whole, the security fixes are tried alone; `composer audit` runs again afterwards.
+- `uplift:plan` and `uplift:apply` run `composer audit` and list what it finds (`--no-audit` to skip it).
+- `report.json`: `fixes` on each move, `result.flaws_left`, `policy.security`.
+
+### Changed
+- The recipe is now the one of 0.7 (`UPLIFT_SECURITY=off`).
+
 ## [0.6.0] — 2026-11-08
 
 ### Changed

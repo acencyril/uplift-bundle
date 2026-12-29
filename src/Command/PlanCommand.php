@@ -28,6 +28,7 @@ final class PlanCommand extends Command
             ->addOption('format', null, InputOption::VALUE_REQUIRED, 'table, json or markdown', 'table')
             ->addOption('outdated', null, InputOption::VALUE_REQUIRED, 'a saved "composer outdated --direct --format=json" instead of running it')
             ->addOption('no-outdated', null, InputOption::VALUE_NONE, 'do not run composer outdated (Packagist only)')
+            ->addOption('no-audit', null, InputOption::VALUE_NONE, 'do not run composer audit (the published flaws are not looked at)')
             ->setHelp(<<<'HELP'
                 Reads composer.json, composer.lock, <info>composer outdated</info>, Packagist and php.net, then
                 classifies every move as patch, minor or major and decides it against the policy
@@ -43,7 +44,7 @@ final class PlanCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $plan = $this->uplift->plan($input->getOption('outdated'), !$input->getOption('no-outdated'));
+        $plan = $this->uplift->plan($input->getOption('outdated'), !$input->getOption('no-outdated'), !$input->getOption('no-audit'));
         $now = new \DateTimeImmutable();
 
         switch ($input->getOption('format')) {

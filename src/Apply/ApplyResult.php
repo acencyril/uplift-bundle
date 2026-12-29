@@ -33,6 +33,8 @@ final class ApplyResult
     public ?array $lockChanges = null;
     /** @var array{rules: list<string>, files: list<string>} what Rector rewrote (rules applied, files changed) */
     public array $rector = ['rules' => [], 'files' => []];
+    /** @var list<string>|null the packages composer audit still names after a security fix; null when it was not asked or gave no answer */
+    public ?array $flawsLeft = null;
     public ?string $branch = null;
     public ?string $commit = null;
 
@@ -60,6 +62,7 @@ final class ApplyResult
             'rewrites' => $this->rewrites,
             'lock_changes' => $this->lockChanges,
             'rector' => $this->rector,
+            'flaws_left' => $this->flawsLeft,
             'steps' => $this->steps,
             'branch' => $this->branch,
             'commit' => $this->commit,

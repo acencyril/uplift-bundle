@@ -62,8 +62,8 @@ final class ReportWriter
         $p = $plan->policy;
         $md = '# Uplift report'.('' !== $project ? ': '.$project : '')."\n\n";
         $md .= sprintf("%s · status **%s**\n\n", $at->format('Y-m-d H:i T'), $result?->status ?? 'planned');
-        $md .= sprintf("Policy: enabled %s · PHP %s · Symfony %s · packages %s · own vendor (%s) up to %s · PHP ceiling %s\n\n",
-            $p->enabled ? 'yes' : 'no', $p->php->value, $p->symfony->value, $p->packages->value,
+        $md .= sprintf("Policy: enabled %s · PHP %s · Symfony %s · packages %s · security %s · own vendor (%s) up to %s · PHP ceiling %s\n\n",
+            $p->enabled ? 'yes' : 'no', $p->php->value, $p->symfony->value, $p->packages->value, $p->security->value,
             [] === $p->ownVendors ? 'none' : implode(', ', $p->ownVendors), $p->levelFor('own')->value, $p->phpMax ?? 'none');
         if (null !== $plan->php) {
             $md .= sprintf("PHP: %s%s\n\n", $plan->php, null !== $plan->phpAfter && (string) $plan->phpAfter !== (string) $plan->php ? ' -> '.$plan->phpAfter : '');
@@ -84,7 +84,7 @@ final class ReportWriter
             $md .= "## $title\n\n| Package | From | To | Level | Constraint | Why |\n|---|---|---|---|---|---|\n";
             foreach ($moves as $m) {
                 $md .= sprintf("| %s | %s | %s | %s | %s | %s |\n", self::cell($m->package.([] !== $m->members ? ' ('.\count($m->members).' packages)' : '')),
-                    $m->from, $m->to, $m->level->value, self::cell(self::constraint($m)), self::cell($m->reason));
+                    $m->from, $m->to, $m->level->value, self::cell(self::constraint($m)), self::cell(self::why($m)));
             }
             $md .= "\n";
         }
@@ -119,6 +119,12 @@ final class ReportWriter
         return rtrim($md)."\n";
     }
 
+    /** A move that fixes a flaw on its way (Symfony's own patch) says so too. */
+    private static function why(Move $m): string
+    {
+        return '' === $m->reason && [] !== $m->fixes ? sprintf('fixes %d published flaw(s)', \count($m->fixes)) : $m->reason;
+    }
+
     /**
      * Adds (or replaces) this run as one change in a Rehearsal changes file.
      *
@@ -131,7 +137,7 @@ final class ReportWriter
         $data = \is_array($existing) ? $existing : ['title' => 'Maintenance', 'summary' => '', 'changes' => []];
         $changes = array_values(array_filter(\is_array($data['changes'] ?? null) ? $data['changes'] : [], static fn ($c) => !\is_array($c) || ($c['id'] ?? null) !== $id));
 
-        $line = static fn (Move $m) => sprintf('%s %s -> %s (%s)', $m->package, $m->from, $m->to, $m->level->value);
+        $line = static fn (Move $m) => sprintf('%s %s -> %s (%s%s)', $m->package, $m->from, $m->to, $m->level->value, [] !== $m->fixes ? ', security' : '');
         $list = static fn (array $moves, ?callable $suffix = null) => implode('', array_map(static fn (Move $m) => "\n- ".$line($m).(null !== $suffix ? $suffix($m) : ''), $moves));
         $detail = 'Moved:'.$list($result->applied);
         if ([] !== ($proposed = $plan->withDecision('propose'))) {
