@@ -35,6 +35,11 @@ personne le voie.
 Pour avoir quand même les mises à jour sur une branche, marquées `untested`, mettez
 `UPLIFT_ALLOW_UNTESTED=1`.
 
+> **Jusqu'à la 0.7.0-beta1, et donc dans la 0.6 stable, Uplift ne s'arrête pas de lui-même** quand
+> il n'y a pas de tests, et une suite PHPUnit vide passe pour réussie. Sur ces versions, sans tests,
+> gardez `UPLIFT_ENABLED=0`, et mettez
+> `UPLIFT_TEST_COMMAND="vendor/bin/phpunit --fail-on-empty-test-suite"`.
+
 ### Un vrai passage
 
 Tiré du [workflow de bout en bout](.github/workflows/e2e.yml) : une application
@@ -66,11 +71,11 @@ changer le code :
 | `UPLIFT_PHP` | `off`, `patch`, `minor`, `major` | `patch` | le PHP visé par le projet |
 | `UPLIFT_SYMFONY` | idem | `patch` | les paquets `symfony/*` tenus au `X.Y.*` du framework |
 | `UPLIFT_PACKAGES` | idem | `patch` | tous les autres paquets |
-| `UPLIFT_SECURITY` | `off`, `patch`, `minor` | `off` | jusqu'où un paquet touché par une faille publiée peut monter vers son correctif (voir [Failles publiées](#failles-publiées)) |
+| `UPLIFT_SECURITY` | `off`, `patch`, `minor` | `off` | jusqu'où un paquet touché par une faille publiée peut monter vers son correctif ; à partir de la 0.7 (voir [Failles publiées](#failles-publiées)) |
 | `UPLIFT_PHP_MAX` | une branche, ex. `8.1` | aucun | un plafond strict pour PHP (voir plus bas) |
 | `UPLIFT_OWN_VENDOR` | des vendors séparés par des virgules, ou `none` | aucun | les paquets que vous publiez vous-même, ex. `acme` (voir [Vos propres paquets](#vos-propres-paquets)) |
 | `UPLIFT_TEST_COMMAND` | une commande shell | `vendor/bin/phpunit` | ce qui dit que la mise à jour marche ; vide : pas de tests |
-| `UPLIFT_ALLOW_UNTESTED` | `0`, `1` | `0` | à `0`, un projet sans aucun test a son rapport et rien ne change ; à `1`, les mises à jour sont faites et marquées `untested` |
+| `UPLIFT_ALLOW_UNTESTED` | `0`, `1` | `0` | à `0`, un projet sans aucun test a son rapport et rien ne change ; à `1`, les mises à jour sont faites et marquées `untested` ; à partir de la 0.7, après sa première bêta |
 | `UPLIFT_ADOPT`, `UPLIFT_ADOPT_SKIP`, `UPLIFT_ADOPT_OPT_IN` | voir [Les nouveautés](#les-nouveautés-pas-seulement-les-dépréciations) | `propose` | |
 | `UPLIFT_HUMAN_VALIDATION` | `0`, `1` | `1` | recopiée dans `report.json` (`policy.human_validation`) pour le job qui lance Uplift : `1`, une mise à jour attend une personne ; `0`, votre job peut la fusionner. Uplift n'en fait rien d'autre (voir [plus bas](#ce-que-fait-uplift-et-ce-qui-reste-à-vous)) |
 | `UPLIFT_SKIP` | `paquet@version`, séparés par des virgules (`symfony@7.4.18` pour le framework) | aucun | des versions vers lesquelles ne jamais monter, ex. une que votre déploiement a retirée |
@@ -216,7 +221,7 @@ php bin/console uplift:apply --branch=upgrade/2026-11 --commit --rehearsal=.rehe
 | `--adopt` | puis cherche les nouveautés des versions installées (voir [Les nouveautés](#les-nouveautés-pas-seulement-les-dépréciations)) |
 
 Code de sortie 1 si composer a échoué, si les tests ont échoué ou si le passage a été
-refusé ; 0 sinon (y compris « désactivé » et « rien à faire »).
+refusé ; 0 sinon (y compris « désactivé », « rien à faire » et « pas de tests »).
 
 La suite vous appartient : pousser la branche depuis la CI, ouvrir une demande de
 fusion, construire un bac à sable, essayer le changement dans votre admin avec
@@ -343,7 +348,7 @@ Flex n'applique une recette contrib que si le projet l'autorise : il le demande 
 prudents.
 
 > La recette publiée là-bas aujourd'hui est celle d'Uplift 0.1 : elle écrit
-> `UPLIFT_OWN_VENDOR=acencyril` et n'a pas les variables plus récentes. La recette 0.6 est
+> `UPLIFT_OWN_VENDOR=acencyril` et n'a pas les variables plus récentes. La recette 0.7 est
 > dans ce dépôt ([`recipe-contrib/`](recipe-contrib/acencyril/uplift-bundle/0.7)) et attend
 > d'y être fusionnée. D'ici là, après une installation par Flex, mettez dans
 > `UPLIFT_OWN_VENDOR` votre propre vendor, ou laissez-le vide.
@@ -378,6 +383,7 @@ UPLIFT_ENABLED=0
 UPLIFT_PHP=patch
 UPLIFT_SYMFONY=patch
 UPLIFT_PACKAGES=patch
+UPLIFT_SECURITY=off
 UPLIFT_PHP_MAX=
 UPLIFT_OWN_VENDOR=
 UPLIFT_TEST_COMMAND="vendor/bin/phpunit"

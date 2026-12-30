@@ -31,6 +31,10 @@ worth what they cover, and what they do not cover can break without anyone notic
 
 To get the updates on a branch anyway, marked `untested`, set `UPLIFT_ALLOW_UNTESTED=1`.
 
+> **Up to 0.7.0-beta1, the stable 0.6 included, Uplift does not stop by itself** when there are no
+> tests, and an empty PHPUnit suite is reported as passed. On these versions, without tests, leave
+> `UPLIFT_ENABLED=0`, and set `UPLIFT_TEST_COMMAND="vendor/bin/phpunit --fail-on-empty-test-suite"`.
+
 ### A real run
 
 From the [end-to-end workflow](.github/workflows/e2e.yml): a fresh Symfony 7.3 app,
@@ -62,11 +66,11 @@ a code change:
 | `UPLIFT_PHP` | `off`, `patch`, `minor`, `major` | `patch` | the PHP the project targets |
 | `UPLIFT_SYMFONY` | same | `patch` | the `symfony/*` packages held to the framework's `X.Y.*` |
 | `UPLIFT_PACKAGES` | same | `patch` | every other package |
-| `UPLIFT_SECURITY` | `off`, `patch`, `minor` | `off` | how far a package with a published flaw may move to its fix (see [Published flaws](#published-flaws)) |
+| `UPLIFT_SECURITY` | `off`, `patch`, `minor` | `off` | how far a package with a published flaw may move to its fix; from 0.7 (see [Published flaws](#published-flaws)) |
 | `UPLIFT_PHP_MAX` | a branch, e.g. `8.1` | none | a hard ceiling for PHP (see below) |
 | `UPLIFT_OWN_VENDOR` | vendors, comma-separated, or `none` | none | packages you publish yourself, e.g. `acme` (see [Your own packages](#your-own-packages)) |
 | `UPLIFT_TEST_COMMAND` | a shell command | `vendor/bin/phpunit` | what says the upgrade works; empty: no tests |
-| `UPLIFT_ALLOW_UNTESTED` | `0`, `1` | `0` | at `0`, a project without a single test is reported on, never changed; at `1`, the moves are applied and marked `untested` |
+| `UPLIFT_ALLOW_UNTESTED` | `0`, `1` | `0` | at `0`, a project without a single test is reported on, never changed; at `1`, the moves are applied and marked `untested`; from 0.7, after its first beta |
 | `UPLIFT_ADOPT`, `UPLIFT_ADOPT_SKIP`, `UPLIFT_ADOPT_OPT_IN` | see [New features](#new-features-not-just-deprecations) | `propose` | |
 | `UPLIFT_HUMAN_VALIDATION` | `0`, `1` | `1` | written to `report.json` (`policy.human_validation`) for the job that runs Uplift: `1`, an upgrade waits for a person; `0`, your job may merge it. Uplift itself does nothing more with it (see [below](#what-uplift-does-and-what-stays-yours)) |
 | `UPLIFT_SKIP` | `package@version`, comma-separated (`symfony@7.4.18` for the framework) | none | releases never to move to, e.g. one your deploy rolled back |
@@ -210,7 +214,7 @@ php bin/console uplift:apply --branch=upgrade/2026-11 --commit --rehearsal=.rehe
 | `--adopt` | then look for the new features of the installed versions (see [New features](#new-features-not-just-deprecations)) |
 
 Exit code 1 when composer failed, the tests failed or the run was refused; 0 otherwise
-(including "disabled" and "nothing to do").
+(including "disabled", "nothing to do" and "no tests").
 
 What happens next is yours: push the branch from CI, open a pull request, build a
 sandbox, try the change in your admin with Rehearsal (see
@@ -333,7 +337,7 @@ Flex applies a contrib recipe only when the project allows it: it asks during
 defaults.
 
 > The recipe published there today is the one of Uplift 0.1: it writes
-> `UPLIFT_OWN_VENDOR=acencyril` and lacks the newer variables. The 0.6 recipe is in this
+> `UPLIFT_OWN_VENDOR=acencyril` and lacks the newer variables. The 0.7 recipe is in this
 > repository ([`recipe-contrib/`](recipe-contrib/acencyril/uplift-bundle/0.7)) and waits to
 > be merged there. Until then, after a Flex install, set `UPLIFT_OWN_VENDOR` to your own
 > vendor or leave it empty.
@@ -367,6 +371,7 @@ UPLIFT_ENABLED=0
 UPLIFT_PHP=patch
 UPLIFT_SYMFONY=patch
 UPLIFT_PACKAGES=patch
+UPLIFT_SECURITY=off
 UPLIFT_PHP_MAX=
 UPLIFT_OWN_VENDOR=
 UPLIFT_TEST_COMMAND="vendor/bin/phpunit"
