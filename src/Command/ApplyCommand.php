@@ -61,7 +61,7 @@ final class ApplyCommand extends Command
             $io->writeln(sprintf('Rehearsal: change "%s" in %s', $id, $file));
         }
         if ($input->getOption('adopt') && null !== $this->adopter) {
-            if (\in_array($result->status, ['passed', 'nothing_to_do', 'disabled'], true)) {
+            if (\in_array($result->status, ['passed', 'nothing_to_do', 'disabled', 'no_tests'], true)) {
                 // read again: composer.lock now holds the versions just moved to
                 $project = new ComposerProject($this->uplift->projectDir());
                 $adoptions = $this->adopter->find($project, $plan->policy, $this->adoptPaths);
@@ -89,12 +89,17 @@ final class ApplyCommand extends Command
             'disabled' => 'UPLIFT_ENABLED is not 1: nothing changed.',
             'nothing_to_do' => 'Nothing the policy allows to move.',
             'passed' => sprintf('%d move(s) applied, tests passed.', \count($result->applied)),
-            'untested' => sprintf('%d move(s) applied, no test command.', \count($result->applied)),
+            'no_tests' => sprintf('No tests: nothing changed. %d move(s) to do by hand, see the report.', \count($result->dropped)),
+            'untested' => sprintf('%d move(s) applied, NOT tested.', \count($result->applied)),
             'tests_failed' => sprintf('%d move(s) applied, the tests FAILED.', \count($result->applied)),
             'composer_failed' => 'Composer could not resolve the moves: nothing changed.',
             default => 'Refused: '.implode(' ', $result->notes),
         };
-        \in_array($result->status, ['composer_failed', 'tests_failed', 'refused'], true) ? $io->error($message) : $io->success($message);
+        match (true) {
+            \in_array($result->status, ['composer_failed', 'tests_failed', 'refused'], true) => $io->error($message),
+            \in_array($result->status, ['no_tests', 'untested'], true) => $io->warning($message),
+            default => $io->success($message),
+        };
 
         return \in_array($result->status, ['composer_failed', 'tests_failed', 'refused'], true) ? Command::FAILURE : Command::SUCCESS;
     }

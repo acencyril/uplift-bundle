@@ -269,7 +269,7 @@ final class AdopterTest extends TestCase
         $adopter = $this->adopter($runner);
         $project = new ComposerProject($this->dir);
         file_put_contents($this->dir.'/'.self::LEGACY, str_replace('class LegacyCommand', 'class  LegacyCommand', (string) file_get_contents($this->dir.'/'.self::LEGACY)));
-        $result = $adopter->apply($project, $adopter->find($project, Policy::fromEnv(['UPLIFT_ADOPT' => 'apply', 'UPLIFT_TEST_COMMAND' => '', 'UPLIFT_ADOPT_OPT_IN' => 'readonly-promotion']), ['src'], 'en', '8.3.12'));
+        $result = $adopter->apply($project, $adopter->find($project, Policy::fromEnv(['UPLIFT_ADOPT' => 'apply', 'UPLIFT_TEST_COMMAND' => '', 'UPLIFT_ALLOW_UNTESTED' => '1', 'UPLIFT_ADOPT_OPT_IN' => 'readonly-promotion']), ['src'], 'en', '8.3.12'));
 
         self::assertSame('unchanged', $result->outcomes['as-command']['status'], 'the fake Rector does not recognise it any more');
         self::assertSame('untested', $result->outcomes['readonly-promotion']['status']);

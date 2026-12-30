@@ -29,6 +29,10 @@ final class FakeRunner implements Runner
     public function run(array|string $command, string $cwd, int $timeout = 900): RunResult
     {
         $line = \is_string($command) ? $command : implode(' ', $command);
+        if (str_ends_with($line, ' --list-tests')) {
+            // asked before anything moves: a suite with tests, unless the test says otherwise
+            return isset($this->answers['--list-tests']) && $this->answers['--list-tests'] instanceof RunResult ? $this->answers['--list-tests'] : new RunResult(0, "Available tests:\n - App\\Tests\\HomeTest::testHome\n");
+        }
         $this->commands[] = $line;
         foreach ($this->effects as $pattern => $effect) {
             if (str_contains($line, $pattern)) {

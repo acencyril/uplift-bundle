@@ -11,10 +11,11 @@ use Acencyril\UpliftBundle\Plan\Move;
  *
  * status: disabled        UPLIFT_ENABLED is not 1, nothing was touched
  *         nothing_to_do   no move allowed by the policy
+ *         no_tests        the project has no test and UPLIFT_ALLOW_UNTESTED is not 1: nothing was touched
  *         refused         the working tree was not clean (with --commit) or the branch is not valid
  *         composer_failed composer could not resolve the moves; composer.json and composer.lock are restored
  *         tests_failed    the moves are in place, the test command failed
- *         untested        the moves are in place, no test command
+ *         untested        the moves are in place, no test ran (UPLIFT_ALLOW_UNTESTED=1, or a command that executed none)
  *         passed          the moves are in place and the test command passed
  */
 final class ApplyResult

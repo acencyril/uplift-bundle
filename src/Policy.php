@@ -17,6 +17,8 @@ namespace Acencyril\UpliftBundle;
  *   UPLIFT_PHP_MAX       a PHP branch never to go above, e.g. 8.1 (default: none)
  *   UPLIFT_OWN_VENDOR    vendors you publish yourself, comma-separated (default: none)
  *   UPLIFT_TEST_COMMAND  the command that says the upgrade works (default vendor/bin/phpunit)
+ *   UPLIFT_ALLOW_UNTESTED  0 (default): without a single test, nothing is applied, the plan is
+ *                        only reported; 1: the moves are applied and marked "untested"
  *   UPLIFT_ADOPT         off|propose|apply, for the new features of the installed versions (default propose)
  *   UPLIFT_ADOPT_SKIP    adoption ids never to propose, comma-separated (default: none)
  *   UPLIFT_ADOPT_OPT_IN  opt-in adoption ids to look for, comma-separated (default: none),
@@ -40,7 +42,7 @@ final class Policy
 {
     public const OWN_VENDOR_FLOOR = Level::Minor;
     public const ADOPT = ['off', 'propose', 'apply'];
-    public const VARIABLES = ['UPLIFT_ENABLED', 'UPLIFT_PHP', 'UPLIFT_SYMFONY', 'UPLIFT_PACKAGES', 'UPLIFT_SECURITY', 'UPLIFT_PHP_MAX', 'UPLIFT_OWN_VENDOR', 'UPLIFT_TEST_COMMAND', 'UPLIFT_ADOPT', 'UPLIFT_ADOPT_SKIP', 'UPLIFT_ADOPT_OPT_IN', 'UPLIFT_SKIP', 'UPLIFT_HUMAN_VALIDATION'];
+    public const VARIABLES = ['UPLIFT_ENABLED', 'UPLIFT_PHP', 'UPLIFT_SYMFONY', 'UPLIFT_PACKAGES', 'UPLIFT_SECURITY', 'UPLIFT_PHP_MAX', 'UPLIFT_OWN_VENDOR', 'UPLIFT_TEST_COMMAND', 'UPLIFT_ALLOW_UNTESTED', 'UPLIFT_ADOPT', 'UPLIFT_ADOPT_SKIP', 'UPLIFT_ADOPT_OPT_IN', 'UPLIFT_SKIP', 'UPLIFT_HUMAN_VALIDATION'];
 
     /**
      * @param list<string> $ownVendors
@@ -62,6 +64,7 @@ final class Policy
         public readonly array $skip = [],
         public readonly bool $humanValidation = true,
         public readonly Level $security = Level::Off,
+        public readonly bool $allowUntested = false,
     ) {
         if (Level::Major === $security) {
             throw new \InvalidArgumentException('UPLIFT_SECURITY must be off, patch or minor: a major is never taken on its own.');
@@ -85,6 +88,10 @@ final class Policy
         $human = strtolower((string) $get('UPLIFT_HUMAN_VALIDATION'));
         if (!\in_array($human, ['', '0', '1', 'true', 'false'], true)) {
             throw new \InvalidArgumentException(sprintf('UPLIFT_HUMAN_VALIDATION must be 0 or 1, "%s" given.', $human));
+        }
+        $untested = strtolower((string) $get('UPLIFT_ALLOW_UNTESTED'));
+        if (!\in_array($untested, ['', '0', '1', 'true', 'false'], true)) {
+            throw new \InvalidArgumentException(sprintf('UPLIFT_ALLOW_UNTESTED must be 0 or 1, "%s" given.', $untested));
         }
         $own = strtolower((string) $get('UPLIFT_OWN_VENDOR'));
         $own = \in_array($own, ['', 'none', 'off'], true) ? [] : array_values(array_filter(array_map('trim', explode(',', $own))));
@@ -115,6 +122,7 @@ final class Policy
             array_values(array_unique($skip)),
             !\in_array($human, ['0', 'false'], true),
             Level::fromSetting('UPLIFT_SECURITY', $get('UPLIFT_SECURITY'), Level::Off),
+            \in_array($untested, ['1', 'true'], true),
         );
     }
 
@@ -160,6 +168,7 @@ final class Policy
             'own_vendor_level' => $this->levelFor('own')->value,
             'php_max' => $this->phpMax,
             'test_command' => $this->testCommand,
+            'allow_untested' => $this->allowUntested,
             'adopt' => $this->adopt,
             'adopt_skip' => $this->adoptSkip,
             'adopt_opt_in' => $this->adoptOptIn,

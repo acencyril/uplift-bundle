@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Acencyril\UpliftBundle\Adopt;
 
+use Acencyril\UpliftBundle\Apply\TestSuite;
 use Acencyril\UpliftBundle\Composer\ComposerProject;
 use Acencyril\UpliftBundle\Policy;
 use Acencyril\UpliftBundle\Runner\Runner;
@@ -97,8 +98,13 @@ final class Adopter
 
             return $result;
         }
-        $result->status = 'done';
         $test = $plan->policy->testCommand;
+        if (!$plan->policy->allowUntested && null !== $why = TestSuite::missing($test, $this->runner, $dir)) {
+            $result->notes[] = ucfirst($why).': nothing rewritten.';
+
+            return $result;
+        }
+        $result->status = 'done';
 
         foreach ($todo as $finding) {
             $id = $finding->id();

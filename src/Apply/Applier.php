@@ -11,6 +11,7 @@ use Acencyril\UpliftBundle\Level;
 use Acencyril\UpliftBundle\Plan\Move;
 use Acencyril\UpliftBundle\Plan\Plan;
 use Acencyril\UpliftBundle\Runner\Runner;
+use Acencyril\UpliftBundle\Runner\RunResult;
 use Acencyril\UpliftBundle\Semver\Version;
 use Acencyril\UpliftBundle\Source\AuditReport;
 
@@ -47,6 +48,17 @@ final class Applier
             return new ApplyResult('nothing_to_do');
         }
         $result = new ApplyResult();
+        if (!$plan->policy->allowUntested && null !== $why = TestSuite::missing($plan->policy->testCommand, $this->runner, $dir)) {
+            $result->status = 'no_tests';
+            $result->dropped = $moves;
+            $result->notes[] = sprintf('%s: nothing would say whether these %d move(s) work, so nothing was changed. Do them by hand, write tests first, or set UPLIFT_ALLOW_UNTESTED=1.', ucfirst($why), \count($moves));
+
+            if (0 < $flaws = \count(array_filter($moves, static fn (Move $m) => [] !== $m->fixes))) {
+                $result->notes[] = sprintf('%d of them fix a published flaw: start with these.', $flaws);
+            }
+
+            return $result;
+        }
 
         $branch = $options['branch'] ?? null;
         $commit = (bool) ($options['commit'] ?? false);
@@ -174,7 +186,7 @@ final class Applier
         } else {
             $run = $this->runner->run($test, $dir, 3600);
             $result->step('tests', $run->ok() ? 'passed' : 'failed', $test, $run->exitCode, $run->tail());
-            $result->status = $run->ok() ? 'passed' : 'tests_failed';
+            $result->status = self::verdict($run, $result);
             $kept = array_values(array_filter($moves, static fn (Move $m) => [] !== $m->fixes));
             if (!$run->ok() && [] !== $kept && \count($kept) < \count($moves)) {
                 if ([] !== $result->rector['files']) {
@@ -243,12 +255,28 @@ final class Applier
         $result->steps['tests_all_moves'] = $failed;
         unset($result->steps['tests']);
         $result->step('tests', $run->ok() ? 'passed' : 'failed', $test, $run->exitCode, $run->tail());
-        $result->status = $run->ok() ? 'passed' : 'tests_failed';
+        $result->status = self::verdict($run, $result);
         $result->notes[] = $run->ok()
             ? 'The tests failed with every move together and pass with the security fixes alone: only those are kept.'
             : 'The tests fail with the security fixes alone too.';
 
         return $kept;
+    }
+
+    /** Exit code 0 with no test executed is not a success. */
+    private static function verdict(RunResult $run, ApplyResult $result): string
+    {
+        if (!$run->ok()) {
+            return 'tests_failed';
+        }
+        if (TestSuite::ranNothing($run->output)) {
+            $result->steps['tests']['status'] = 'not_run';
+            $result->notes[] = 'The test command executed no test: nothing says this upgrade works.';
+
+            return 'untested';
+        }
+
+        return 'passed';
     }
 
     /**

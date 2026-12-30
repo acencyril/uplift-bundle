@@ -21,7 +21,8 @@ final class RecipeTest extends TestCase
         self::assertSame(['all'], $manifest['bundles']['Acencyril\\UpliftBundle\\UpliftBundle']);
         self::assertSame('%CONFIG_DIR%/', $manifest['copy-from-recipe']['config/']);
         $env = array_filter($manifest['env'], static fn (string $k) => !str_starts_with($k, '#'), \ARRAY_FILTER_USE_KEY);
-        self::assertSame(Policy::VARIABLES, array_keys($env));
+        // the one that lifts a protection is documented, not written into every project
+        self::assertSame(array_values(array_diff(Policy::VARIABLES, ['UPLIFT_ALLOW_UNTESTED'])), array_keys($env));
         self::assertEquals(new Policy(), Policy::fromEnv($env), 'the recipe writes the safe defaults');
     }
 

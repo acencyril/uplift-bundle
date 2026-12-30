@@ -26,15 +26,14 @@ personne le voie.
 - **Vous voulez des mises à jour fusionnées ou déployées toutes seules ?** Il faut des tests
   d'abord, au moins sur ce qui ne doit jamais casser : la connexion, le paiement, les
   formulaires, les pages les plus utilisées.
-- **Votre projet n'a pas de tests ?** Laissez `UPLIFT_ENABLED=0` (le défaut). `uplift:plan`
-  liste quand même les versions à monter et les failles publiées, sans rien changer. Et il
-  est peut-être temps d'en écrire.
-- **PHPUnit est installé mais il n'y a aucun test ?** PHPUnit sort avec le code 0, donc Uplift
-  annonce des tests passés. Pour qu'une suite vide soit un échec :
+- **Votre projet n'a pas de tests ?** Alors Uplift ne met rien à jour, même avec
+  `UPLIFT_ENABLED=1`. Il écrit le rapport (les versions à monter, les failles publiées) avec le
+  statut `no_tests`, et une personne fait le reste. Une suite PHPUnit vide compte comme pas de tests.
+- **Vous avez quelques tests ?** Uplift ne sait pas distinguer une bonne suite d'une faible.
+  Gardez `UPLIFT_HUMAN_VALIDATION=1` (le défaut) et faites relire la branche.
 
-```dotenv
-UPLIFT_TEST_COMMAND="vendor/bin/phpunit --fail-on-empty-test-suite"
-```
+Pour avoir quand même les mises à jour sur une branche, marquées `untested`, mettez
+`UPLIFT_ALLOW_UNTESTED=1`.
 
 ### Un vrai passage
 
@@ -71,6 +70,7 @@ changer le code :
 | `UPLIFT_PHP_MAX` | une branche, ex. `8.1` | aucun | un plafond strict pour PHP (voir plus bas) |
 | `UPLIFT_OWN_VENDOR` | des vendors séparés par des virgules, ou `none` | aucun | les paquets que vous publiez vous-même, ex. `acme` (voir [Vos propres paquets](#vos-propres-paquets)) |
 | `UPLIFT_TEST_COMMAND` | une commande shell | `vendor/bin/phpunit` | ce qui dit que la mise à jour marche ; vide : pas de tests |
+| `UPLIFT_ALLOW_UNTESTED` | `0`, `1` | `0` | à `0`, un projet sans aucun test a son rapport et rien ne change ; à `1`, les mises à jour sont faites et marquées `untested` |
 | `UPLIFT_ADOPT`, `UPLIFT_ADOPT_SKIP`, `UPLIFT_ADOPT_OPT_IN` | voir [Les nouveautés](#les-nouveautés-pas-seulement-les-dépréciations) | `propose` | |
 | `UPLIFT_HUMAN_VALIDATION` | `0`, `1` | `1` | recopiée dans `report.json` (`policy.human_validation`) pour le job qui lance Uplift : `1`, une mise à jour attend une personne ; `0`, votre job peut la fusionner. Uplift n'en fait rien d'autre (voir [plus bas](#ce-que-fait-uplift-et-ce-qui-reste-à-vous)) |
 | `UPLIFT_SKIP` | `paquet@version`, séparés par des virgules (`symfony@7.4.18` pour le framework) | aucun | des versions vers lesquelles ne jamais monter, ex. une que votre déploiement a retirée |
@@ -428,7 +428,7 @@ Ce que fait le bundle, dans la copie de travail où il tourne :
    composer refuse ;
 3. il commite le résultat sur cette branche avec `--commit` ;
 4. il écrit `var/uplift/report.json` et `report.md` (le `status` : `passed`,
-   `tests_failed`, `composer_failed`, `untested`, `nothing_to_do`, `disabled`, `refused` ;
+   `tests_failed`, `composer_failed`, `no_tests`, `untested`, `nothing_to_do`, `disabled`, `refused` ;
    et la politique, `human_validation` compris) ;
 5. avec `--rehearsal=FICHIER`, il inscrit le passage comme un changement que
    [Rehearsal](https://github.com/acencyril/rehearsal-bundle) permet de valider ou rejeter

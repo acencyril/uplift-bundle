@@ -51,6 +51,8 @@ final class PolicyTest extends TestCase
         self::assertTrue($p->isOwn('Other/thing'));
         self::assertSame('make test', $p->testCommand);
         self::assertSame('', Policy::fromEnv(['UPLIFT_TEST_COMMAND' => ''])->testCommand, 'an empty command means no tests');
+        self::assertFalse(Policy::fromEnv([])->allowUntested);
+        self::assertTrue(Policy::fromEnv(['UPLIFT_ALLOW_UNTESTED' => '1'])->allowUntested);
     }
 
     public function testOwnPackagesMoveUpToAMinorWhateverThePackagesLevel(): void

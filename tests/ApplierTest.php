@@ -183,10 +183,51 @@ final class ApplierTest extends TestCase
         self::assertSame(['rules' => [], 'files' => []], Applier::rectorChanges("\n [OK] Rector is done!\n"));
     }
 
-    public function testNoTestCommandMeansUntested(): void
+    /** @return iterable<string, array{string, array<string, RunResult>}> */
+    public static function projectsWithoutTests(): iterable
     {
-        $result = $this->apply('site', ['UPLIFT_ENABLED' => '1', 'UPLIFT_TEST_COMMAND' => ''], new FakeRunner());
+        yield 'no command' => ['', []];
+        yield 'an empty PHPUnit suite' => ['vendor/bin/phpunit', ['--list-tests' => new RunResult(0, "PHPUnit 11.5.58 by Sebastian Bergmann and contributors.\n\nAvailable tests:\n")]];
+        yield 'an empty suite, through php' => ['php -d memory_limit=1G bin/phpunit --testdox', ['--list-tests' => new RunResult(0, "Available tests:\n")]];
+    }
+
+    /** @param array<string, RunResult> $answers */
+    #[\PHPUnit\Framework\Attributes\DataProvider('projectsWithoutTests')]
+    public function testWithoutTestsNothingIsTouched(string $command, array $answers): void
+    {
+        $runner = new FakeRunner($answers);
+        $result = $this->apply('site', ['UPLIFT_ENABLED' => '1', 'UPLIFT_TEST_COMMAND' => $command], $runner, ['branch' => 'upgrade/2026-11']);
+
+        self::assertSame('no_tests', $result->status);
+        self::assertFalse($result->changed());
+        self::assertSame([], $result->applied);
+        self::assertNotSame([], $result->dropped, 'the report says what is to be done by hand');
+        self::assertFalse($runner->ran('composer update'));
+        self::assertFalse($runner->ran('git switch'));
+        self::assertFileEquals(__DIR__.'/Fixtures/site/composer.json', $this->dir.'/composer.json');
+        self::assertStringContainsString('UPLIFT_ALLOW_UNTESTED=1', implode(' ', $result->notes));
+    }
+
+    public function testWhatCannotBeListedIsRun(): void
+    {
+        // a list that fails, a suite with tests, a command that is not a plain PHPUnit one
+        foreach ([['vendor/bin/phpunit', new RunResult(1, 'no database')], ['vendor/bin/phpunit', new RunResult(0, "Available tests:\n - App\\Tests\\HomeTest::testHome\n")], ['make phpunit && vendor/bin/phpunit', new RunResult(0, "Available tests:\n")]] as [$command, $list]) {
+            self::assertSame('passed', $this->apply('site', ['UPLIFT_ENABLED' => '1', 'UPLIFT_TEST_COMMAND' => $command], new FakeRunner(['--list-tests' => $list]))->status);
+        }
+    }
+
+    public function testUntestedMovesAreAskedFor(): void
+    {
+        $result = $this->apply('site', ['UPLIFT_ENABLED' => '1', 'UPLIFT_TEST_COMMAND' => '', 'UPLIFT_ALLOW_UNTESTED' => '1'], new FakeRunner());
         self::assertSame('untested', $result->status);
+        self::assertNotSame([], $result->applied);
+    }
+
+    public function testACommandThatRanNoTestHasNotPassed(): void
+    {
+        $result = $this->apply('site', ['UPLIFT_ENABLED' => '1', 'UPLIFT_TEST_COMMAND' => 'make test'], new FakeRunner(['make test' => new RunResult(0, "PHPUnit 11.5.58\n\nNo tests executed!\n")]));
+        self::assertSame('untested', $result->status);
+        self::assertSame('not_run', $result->steps['tests']['status']);
     }
 
     public function testABranchAndACommit(): void

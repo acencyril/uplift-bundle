@@ -23,15 +23,13 @@ worth what they cover, and what they do not cover can break without anyone notic
 
 - **You want upgrades merged or deployed on their own?** You need tests first, at least on
   what must never break: signing in, paying, the forms, the pages people use most.
-- **Your project has no tests?** Leave `UPLIFT_ENABLED=0` (the default). `uplift:plan` still
-  lists the versions to move to and the published flaws, and changes nothing. Then it may be
-  time to write some.
-- **PHPUnit is installed but the suite is empty?** PHPUnit exits with 0, so Uplift reports
-  the tests as passed. Make an empty suite fail:
+- **Your project has no tests?** Then Uplift updates nothing, even with `UPLIFT_ENABLED=1`. It
+  writes the report (the versions to move to, the published flaws) with the status `no_tests`,
+  and a person does the rest. An empty PHPUnit suite counts as no tests.
+- **A few tests?** Uplift cannot tell a good suite from a weak one. Keep
+  `UPLIFT_HUMAN_VALIDATION=1` (the default) and have the branch reviewed.
 
-```dotenv
-UPLIFT_TEST_COMMAND="vendor/bin/phpunit --fail-on-empty-test-suite"
-```
+To get the updates on a branch anyway, marked `untested`, set `UPLIFT_ALLOW_UNTESTED=1`.
 
 ### A real run
 
@@ -68,6 +66,7 @@ a code change:
 | `UPLIFT_PHP_MAX` | a branch, e.g. `8.1` | none | a hard ceiling for PHP (see below) |
 | `UPLIFT_OWN_VENDOR` | vendors, comma-separated, or `none` | none | packages you publish yourself, e.g. `acme` (see [Your own packages](#your-own-packages)) |
 | `UPLIFT_TEST_COMMAND` | a shell command | `vendor/bin/phpunit` | what says the upgrade works; empty: no tests |
+| `UPLIFT_ALLOW_UNTESTED` | `0`, `1` | `0` | at `0`, a project without a single test is reported on, never changed; at `1`, the moves are applied and marked `untested` |
 | `UPLIFT_ADOPT`, `UPLIFT_ADOPT_SKIP`, `UPLIFT_ADOPT_OPT_IN` | see [New features](#new-features-not-just-deprecations) | `propose` | |
 | `UPLIFT_HUMAN_VALIDATION` | `0`, `1` | `1` | written to `report.json` (`policy.human_validation`) for the job that runs Uplift: `1`, an upgrade waits for a person; `0`, your job may merge it. Uplift itself does nothing more with it (see [below](#what-uplift-does-and-what-stays-yours)) |
 | `UPLIFT_SKIP` | `package@version`, comma-separated (`symfony@7.4.18` for the framework) | none | releases never to move to, e.g. one your deploy rolled back |
@@ -416,7 +415,7 @@ What the bundle does, in the checkout it runs in:
    test command, and puts `composer.json` and `composer.lock` back when composer refuses;
 3. commits the result on that branch with `--commit`;
 4. writes `var/uplift/report.json` and `report.md` (the `status`: `passed`,
-   `tests_failed`, `composer_failed`, `untested`, `nothing_to_do`, `disabled`, `refused`;
+   `tests_failed`, `composer_failed`, `no_tests`, `untested`, `nothing_to_do`, `disabled`, `refused`;
    and the policy, `human_validation` included);
 5. with `--rehearsal=FILE`, records the run as a change for
    [Rehearsal](https://github.com/acencyril/rehearsal-bundle) to validate or reject in your

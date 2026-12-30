@@ -73,7 +73,7 @@ final class ReportWriter
         $sections = [
             'Applied' => $applied ?? [],
             'To apply' => null === $result ? $plan->withDecision('apply') : [],
-            'Allowed but left out' => $result?->dropped ?? [],
+            ('no_tests' === $result?->status ? 'To do by hand (no tests)' : 'Allowed but left out') => $result?->dropped ?? [],
             'Proposed (a person decides)' => $plan->withDecision('propose'),
             'Blocked' => $plan->withDecision('blocked'),
         ];

@@ -3,6 +3,21 @@
 What to do when moving from one minor version to the next. Every change is in
 [CHANGELOG.md](CHANGELOG.md); this file lists only those that ask something of you.
 
+## 0.6 → 0.7
+
+### No tests, no update
+
+A project with no test at all (an empty `UPLIFT_TEST_COMMAND`, or a PHPUnit suite without a test)
+is no longer updated by `uplift:apply`: it gets the report, with the status `no_tests` and exit
+code 0. If you relied on these updates and review them yourself, set:
+
+```dotenv
+UPLIFT_ALLOW_UNTESTED=1
+```
+
+A job that reads `status` in `report.json` may meet `no_tests`: nothing was changed, there is
+nothing to push.
+
 ## 0.5 → 0.6
 
 ### No own vendor by default

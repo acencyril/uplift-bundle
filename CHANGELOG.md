@@ -6,6 +6,14 @@ versioning follows [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- **No tests, no update** (behaviour change): with `UPLIFT_ENABLED=1`, a project whose
+  `UPLIFT_TEST_COMMAND` is empty, or whose PHPUnit suite has no test, used to be updated anyway
+  (an empty suite was even reported as `passed`). Nothing is changed any more: the report lists the
+  moves, with the new status `no_tests`. `UPLIFT_ALLOW_UNTESTED=1` brings the updates back, marked
+  `untested` (see `UPGRADE.md`).
+- A test command that succeeds without executing any test gives `untested`, no longer `passed`.
+
 ### Fixed
 - One package composer could not move held back every security fix of the run. The fixes are now tried
   one by one when composer refuses them together, and the report names the ones to look at by hand.
@@ -13,7 +21,7 @@ versioning follows [SemVer](https://semver.org/).
   composer refuse the update: Uplift now names it too and asks again.
 
 ### Added
-- README: "Your tests decide", what an upgrade is worth without tests, and how to make an empty suite fail.
+- README: "Your tests decide", what an upgrade is worth without tests.
 - A test that the version number is the same in `ReportWriter::VERSION`, the newest
   `CHANGELOG.md` heading and `composer.json` `extra.branch-alias`.
 
