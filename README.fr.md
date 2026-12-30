@@ -17,6 +17,25 @@ composer require acencyril/uplift-bundle
 php bin/console uplift:plan
 ```
 
+### Ce sont vos tests qui décident
+
+Uplift ne sait pas ce que votre application doit faire : ce sont vos tests qui le lui disent.
+Une mise à jour vaut ce qu'ils couvrent, et ce qu'ils ne couvrent pas peut casser sans que
+personne le voie.
+
+- **Vous voulez des mises à jour fusionnées ou déployées toutes seules ?** Il faut des tests
+  d'abord, au moins sur ce qui ne doit jamais casser : la connexion, le paiement, les
+  formulaires, les pages les plus utilisées.
+- **Votre projet n'a pas de tests ?** Laissez `UPLIFT_ENABLED=0` (le défaut). `uplift:plan`
+  liste quand même les versions à monter et les failles publiées, sans rien changer. Et il
+  est peut-être temps d'en écrire.
+- **PHPUnit est installé mais il n'y a aucun test ?** PHPUnit sort avec le code 0, donc Uplift
+  annonce des tests passés. Pour qu'une suite vide soit un échec :
+
+```dotenv
+UPLIFT_TEST_COMMAND="vendor/bin/phpunit --fail-on-empty-test-suite"
+```
+
 ### Un vrai passage
 
 Tiré du [workflow de bout en bout](.github/workflows/e2e.yml) : une application

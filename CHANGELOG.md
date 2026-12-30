@@ -13,6 +13,7 @@ versioning follows [SemVer](https://semver.org/).
   composer refuse the update: Uplift now names it too and asks again.
 
 ### Added
+- README: "Your tests decide", what an upgrade is worth without tests, and how to make an empty suite fail.
 - A test that the version number is the same in `ReportWriter::VERSION`, the newest
   `CHANGELOG.md` heading and `composer.json` `extra.branch-alias`.
 

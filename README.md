@@ -16,6 +16,23 @@ composer require acencyril/uplift-bundle
 php bin/console uplift:plan
 ```
 
+### Your tests decide
+
+Uplift does not know what your application should do: your tests tell it. An upgrade is
+worth what they cover, and what they do not cover can break without anyone noticing.
+
+- **You want upgrades merged or deployed on their own?** You need tests first, at least on
+  what must never break: signing in, paying, the forms, the pages people use most.
+- **Your project has no tests?** Leave `UPLIFT_ENABLED=0` (the default). `uplift:plan` still
+  lists the versions to move to and the published flaws, and changes nothing. Then it may be
+  time to write some.
+- **PHPUnit is installed but the suite is empty?** PHPUnit exits with 0, so Uplift reports
+  the tests as passed. Make an empty suite fail:
+
+```dotenv
+UPLIFT_TEST_COMMAND="vendor/bin/phpunit --fail-on-empty-test-suite"
+```
+
 ### A real run
 
 From the [end-to-end workflow](.github/workflows/e2e.yml): a fresh Symfony 7.3 app,
