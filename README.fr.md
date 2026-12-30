@@ -282,7 +282,7 @@ est tentée. Le résultat de chacune (`applied`, `reverted`, `rector_failed`,
 | `--path=DIR` | ce qui est analysé (répétable ; défaut : le réglage `adopt_paths`, `src`) |
 | `--rehearsal=FICHIER` | un changement [Rehearsal](https://github.com/acencyril/rehearsal-bundle) par adoption (`uplift-adopt-<id>`), à valider ou rejeter un par un ; les adoptions apparaissent aussi sur la carte de résumé du dernier changement de montée de version |
 | `--report-dir=DIR` | où vont les rapports |
-| `--locale=en\|fr` | la langue des titres et des explications |
+| `--locale=en\|fr\|zh` | la langue des titres et des explications |
 
 Les adoptions sont écrites dans les mêmes `report.json` (clé `adoptions`) et
 `report.md` (section « New features ») qu'`uplift:apply`.

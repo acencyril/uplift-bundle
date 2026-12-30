@@ -38,7 +38,7 @@ final class AdoptCommand extends Command
             ->addOption('path', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'what to scan, relative to the project (default: the adopt_paths setting, src/)')
             ->addOption('report-dir', null, InputOption::VALUE_REQUIRED, 'where report.json and report.md go')
             ->addOption('rehearsal', null, InputOption::VALUE_REQUIRED, 'also add one change per adoption to a Rehearsal changes file')
-            ->addOption('locale', null, InputOption::VALUE_REQUIRED, 'language of the titles and explanations: en or fr', 'en')
+            ->addOption('locale', null, InputOption::VALUE_REQUIRED, 'language of the titles and explanations: '.implode(', ', Texts::LOCALES), 'en')
             ->setHelp(<<<'HELP'
                 Each adoption is a new feature of a package version (or of PHP). For the versions this
                 site runs, the code is scanned (statically: parsed, never run) for places doing the same
@@ -58,7 +58,7 @@ final class AdoptCommand extends Command
         $io = new SymfonyStyle($input, $output);
         $locale = (string) $input->getOption('locale');
         if (!\in_array($locale, Texts::LOCALES, true)) {
-            $io->error('--locale is en or fr.');
+            $io->error('--locale is one of: '.implode(', ', Texts::LOCALES).'.');
 
             return Command::INVALID;
         }

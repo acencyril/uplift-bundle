@@ -85,7 +85,9 @@ final class AdoptCommandTest extends TestCase
 
     public function testAdoptRefusesAnUnknownLocale(): void
     {
-        self::assertSame(2, $this->command('uplift:adopt')->execute(['--locale' => 'de']));
+        $tester = $this->command('uplift:adopt');
+        self::assertSame(2, $tester->execute(['--locale' => 'de']));
+        self::assertStringContainsString('--locale is one of: en, fr, zh.', $tester->getDisplay());
     }
 
     public function testApplyChainsTheAdoptionsAfterAPassingMove(): void

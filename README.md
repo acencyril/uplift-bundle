@@ -274,7 +274,7 @@ the report.
 | `--path=DIR` | what to scan (repeatable; default: the `adopt_paths` setting, `src`) |
 | `--rehearsal=FILE` | one [Rehearsal](https://github.com/acencyril/rehearsal-bundle) change per adoption (`uplift-adopt-<id>`), to validate or reject each on its own; the adoptions are also listed on the summary card of the latest upgrade change |
 | `--report-dir=DIR` | where the reports go |
-| `--locale=en\|fr` | the language of the titles and explanations |
+| `--locale=en\|fr\|zh` | the language of the titles and explanations |
 
 The adoptions are written into the same `report.json` (key `adoptions`) and
 `report.md` (section "New features") as `uplift:apply`.

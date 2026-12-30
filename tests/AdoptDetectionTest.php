@@ -13,6 +13,7 @@ use Acencyril\UpliftBundle\Adopt\Catalog\MapRequest;
 use Acencyril\UpliftBundle\Adopt\Catalog\ReadonlyPromotion;
 use Acencyril\UpliftBundle\Adopt\Scanner;
 use Acencyril\UpliftBundle\Adopt\SourceFile;
+use Acencyril\UpliftBundle\Adopt\Texts;
 use Acencyril\UpliftBundle\Semver\Version;
 use PHPUnit\Framework\TestCase;
 
@@ -94,14 +95,17 @@ final class AdoptDetectionTest extends TestCase
             self::assertStringStartsWith('https://', $a->docs());
             self::assertTrue('php' === $a->package() || str_contains($a->package(), '/'));
         }
-        $translations = ['en' => require __DIR__.'/../translations/uplift.en.php', 'fr' => require __DIR__.'/../translations/uplift.fr.php'];
+        $translations = [];
+        foreach (Texts::LOCALES as $locale) {
+            $translations[$locale] = require __DIR__.'/../translations/uplift.'.$locale.'.php';
+        }
         foreach ($translations as $locale => $t) {
             foreach ($catalog->all() as $a) {
                 self::assertArrayHasKey('adoption.'.$a->id().'.title', $t, $locale);
                 self::assertArrayHasKey('adoption.'.$a->id().'.summary', $t, $locale);
             }
+            self::assertSame(array_keys($translations['en']), array_keys($t), $locale.' has the same keys as en');
         }
-        self::assertSame(array_keys($translations['en']), array_keys($translations['fr']));
     }
 
     public function testTheCatalogRefusesBadOrDuplicateIds(): void
