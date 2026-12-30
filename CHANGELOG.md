@@ -21,6 +21,10 @@ versioning follows [SemVer](https://semver.org/).
   composer refuse the update: Uplift now names it too and asks again.
 
 ### Added
+- `uplift:plan --fail-on-flaws`: exit code 1 when an installed package has a published flaw,
+  in the `table`, `json` and `markdown` formats, and also when `composer audit` gave no
+  answer or was skipped. The plan JSON now carries `flaws` (the packages, or `null` when
+  nothing was checked), and the markdown report names them.
 - README: "Your tests decide", what an upgrade is worth without tests.
 - A test that the version number is the same in `ReportWriter::VERSION`, the newest
   `CHANGELOG.md` heading and `composer.json` `extra.branch-alias`.

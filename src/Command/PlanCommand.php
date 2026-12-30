@@ -29,6 +29,7 @@ final class PlanCommand extends Command
             ->addOption('outdated', null, InputOption::VALUE_REQUIRED, 'a saved "composer outdated --direct --format=json" instead of running it')
             ->addOption('no-outdated', null, InputOption::VALUE_NONE, 'do not run composer outdated (Packagist only)')
             ->addOption('no-audit', null, InputOption::VALUE_NONE, 'do not run composer audit (the published flaws are not looked at)')
+            ->addOption('fail-on-flaws', null, InputOption::VALUE_NONE, 'exit with 1 when an installed package has a published flaw, or when composer audit gave no answer (for CI)')
             ->setHelp(<<<'HELP'
                 Reads composer.json, composer.lock, <info>composer outdated</info>, Packagist and php.net, then
                 classifies every move as patch, minor or major and decides it against the policy
@@ -38,7 +39,9 @@ final class PlanCommand extends Command
                   <info>propose</info>  works, but goes past the policy: a person decides
                   <info>blocked</info>  cannot be done here (a PHP above UPLIFT_PHP_MAX, a constraint to widen by hand…)
 
-                Nothing is changed.
+                Nothing is changed. With <info>--fail-on-flaws</info> the exit code is 1 when an installed
+                package has a published flaw, and also when composer audit gave no answer: silence
+                is never taken for "no flaw".
                 HELP);
     }
 
@@ -46,17 +49,18 @@ final class PlanCommand extends Command
     {
         $plan = $this->uplift->plan($input->getOption('outdated'), !$input->getOption('no-outdated'), !$input->getOption('no-audit'));
         $now = new \DateTimeImmutable();
+        $exit = $input->getOption('fail-on-flaws') && [] !== $plan->flaws ? Command::FAILURE : Command::SUCCESS;
 
         switch ($input->getOption('format')) {
             case 'json':
                 $output->writeln(ReportWriter::encode(ReportWriter::data($plan, null, $now, basename($this->uplift->projectDir()))));
 
-                return Command::SUCCESS;
+                return $exit;
             case 'markdown':
             case 'md':
                 $output->write(ReportWriter::markdown($plan, null, $now, basename($this->uplift->projectDir())));
 
-                return Command::SUCCESS;
+                return $exit;
             case 'table':
                 break;
             default:
@@ -90,7 +94,12 @@ final class PlanCommand extends Command
         foreach ($plan->notes as $note) {
             $io->writeln(' * '.$note);
         }
+        if (Command::FAILURE === $exit) {
+            $io->error(null === $plan->flaws
+                ? 'The published flaws were not checked (composer audit gave no answer, or was skipped): failing as --fail-on-flaws asks.'
+                : sprintf('Published flaws in: %s.', implode(', ', $plan->flaws)));
+        }
 
-        return Command::SUCCESS;
+        return $exit;
     }
 }
