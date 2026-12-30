@@ -6,6 +6,8 @@ versioning follows [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.0-beta2] — 2026-12-30
+
 ### Changed
 - **No tests, no update** (behaviour change): with `UPLIFT_ENABLED=1`, a project whose
   `UPLIFT_TEST_COMMAND` is empty, or whose PHPUnit suite has no test, used to be updated anyway
