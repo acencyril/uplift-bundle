@@ -186,7 +186,13 @@ bloquée. Puis le chemin restant : les marches des passages suivants.
 php bin/console uplift:plan                     # un tableau
 php bin/console uplift:plan --format=markdown   # ou json
 php bin/console uplift:plan --outdated=outdated.json   # un composer outdated enregistré
+php bin/console uplift:plan --fail-on-flaws             # sortie 1 sur une faille publiée (CI)
 ```
+
+Avec `--fail-on-flaws`, le code de sortie vaut 1 quand un paquet installé a une faille
+publiée, dans chaque format (`table`, `json`, `markdown`) ; le JSON porte les paquets sous
+`flaws` (`null` quand rien n'a été vérifié). Il vaut aussi 1 quand `composer audit` n'a pas
+répondu ou a été sauté avec `--no-audit` : le silence ne vaut jamais « pas de faille ».
 
 ### `uplift:apply`
 

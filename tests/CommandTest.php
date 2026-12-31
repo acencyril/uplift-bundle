@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Acencyril\UpliftBundle\Tests;
 
 use Acencyril\UpliftBundle\Policy;
+use Acencyril\UpliftBundle\Runner\RunResult;
 use Acencyril\UpliftBundle\Tests\Fixtures\FakeRunner;
 use Acencyril\UpliftBundle\Tests\Fixtures\TestKernel;
 use PHPUnit\Framework\TestCase;
@@ -78,6 +79,53 @@ final class CommandTest extends TestCase
         $runner = $this->kernel?->getContainer()->get(FakeRunner::class);
         self::assertSame(['composer outdated --direct --format=json --no-interaction', 'composer audit --locked --format=json --no-interaction'], $runner->commands);
         self::assertContains('composer audit gave no answer: the published flaws were NOT checked.', $data['notes'], 'silence is never taken for "clean"');
+    }
+
+    /** @param array<string, mixed>|string $audit the advisories, or the raw audit output */
+    private function planWithAudit(array|string $audit): CommandTester
+    {
+        $tester = $this->command('uplift:plan');
+        $runner = $this->kernel?->getContainer()->get(FakeRunner::class);
+        $ref = new \ReflectionProperty($runner, 'answers');
+        $ref->setValue($runner, ['composer audit' => new RunResult(1, \is_string($audit) ? $audit : (string) json_encode(['advisories' => $audit]))]);
+
+        return $tester;
+    }
+
+    public function testPlanFailsOnFlawsInEveryFormat(): void
+    {
+        $flaws = ['twig/twig' => [['cve' => 'CVE-TEST', 'title' => 'x', 'severity' => 'high', 'affectedVersions' => '<3.22.0']]];
+        foreach (['table', 'json', 'markdown'] as $format) {
+            $tester = $this->planWithAudit($flaws);
+            self::assertSame(1, $tester->execute(['--no-outdated' => true, '--fail-on-flaws' => true, '--format' => $format]), $format);
+            self::assertStringContainsString('twig/twig', $tester->getDisplay(), $format);
+            if ('json' === $format) {
+                self::assertSame(['twig/twig'], json_decode($tester->getDisplay(), true)['flaws']);
+            }
+        }
+        // without the option, the plan still exits with 0
+        self::assertSame(0, $this->planWithAudit($flaws)->execute(['--no-outdated' => true]));
+    }
+
+    public function testPlanFailOnFlawsPassesWhenCleanAndFailsWhenAuditIsSilent(): void
+    {
+        $clean = $this->planWithAudit([]);
+        self::assertSame(0, $clean->execute(['--no-outdated' => true, '--fail-on-flaws' => true, '--format' => 'json']));
+        self::assertSame([], json_decode($clean->getDisplay(), true)['flaws']);
+
+        foreach (['table', 'json', 'markdown'] as $format) {
+            $silent = $this->planWithAudit('no network');
+            self::assertSame(1, $silent->execute(['--no-outdated' => true, '--fail-on-flaws' => true, '--format' => $format]), $format.': silence is not "no flaw"');
+            self::assertStringContainsStringIgnoringCase('not checked', $silent->getDisplay(), $format);
+            if ('json' === $format) {
+                self::assertNull(json_decode($silent->getDisplay(), true)['flaws']);
+            }
+        }
+
+        // --no-audit checks nothing either, so it cannot pass --fail-on-flaws
+        $skipped = $this->command('uplift:plan');
+        self::assertSame(1, $skipped->execute(['--no-outdated' => true, '--no-audit' => true, '--fail-on-flaws' => true]));
+        self::assertStringContainsString('not checked', $skipped->getDisplay());
     }
 
     public function testPlanRefusesAnUnknownFormat(): void

@@ -69,6 +69,12 @@ final class ReportWriter
             $md .= sprintf("PHP: %s%s\n\n", $plan->php, null !== $plan->phpAfter && (string) $plan->phpAfter !== (string) $plan->php ? ' -> '.$plan->phpAfter : '');
         }
 
+        if (null === $plan->flaws) {
+            $md .= "Published flaws: not checked (composer audit gave no answer, or was skipped).\n\n";
+        } elseif ([] !== $plan->flaws) {
+            $md .= sprintf("Published flaws in: %s.\n\n", implode(', ', $plan->flaws));
+        }
+
         $applied = null !== $result && [] !== $result->applied ? $result->applied : null;
         $sections = [
             'Applied' => $applied ?? [],

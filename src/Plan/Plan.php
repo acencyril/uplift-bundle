@@ -11,8 +11,10 @@ use Acencyril\UpliftBundle\Semver\Version;
 final class Plan
 {
     /**
-     * @param list<Move>   $moves
-     * @param list<string> $notes things a person should know (an unsupported PHP branch, an abandoned package…)
+     * @param list<Move>        $moves
+     * @param list<string>      $notes things a person should know (an unsupported PHP branch, an abandoned package…)
+     * @param list<string>|null $flaws the packages composer audit names as having a published flaw;
+     *                                 null when the flaws were not checked (no audit, or no answer)
      */
     public function __construct(
         public readonly Policy $policy,
@@ -20,6 +22,7 @@ final class Plan
         public readonly array $notes,
         public readonly ?Version $php,
         public readonly ?Version $phpAfter,
+        public readonly ?array $flaws = null,
     ) {
     }
 
@@ -93,6 +96,7 @@ final class Plan
             'php' => ['current' => $this->php?->format(), 'after' => $this->phpAfter?->format(), 'max' => $this->policy->phpMax],
             'moves' => array_map(static fn (Move $m) => $m->toArray(), $this->moves),
             'paths' => $this->paths(),
+            'flaws' => $this->flaws,
             'notes' => $this->notes,
         ];
     }

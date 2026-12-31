@@ -68,7 +68,7 @@ final class Uplift
         }
         $plan = $this->planner->plan($project, $this->policy, $report, $this->runtimePhp, $flaws);
 
-        return [] === $notes ? $plan : new Plan($plan->policy, $plan->moves, array_merge($notes, $plan->notes), $plan->php, $plan->phpAfter);
+        return [] === $notes ? $plan : new Plan($plan->policy, $plan->moves, array_merge($notes, $plan->notes), $plan->php, $plan->phpAfter, $plan->flaws);
     }
 
     public function project(): ComposerProject

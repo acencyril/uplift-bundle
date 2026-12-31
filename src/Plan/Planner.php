@@ -162,7 +162,7 @@ final class Planner
             $notes[] = 'UPLIFT_ENABLED is not 1: uplift:apply changes nothing.';
         }
 
-        return new Plan($policy, $moves, $notes, $current, $phpAfter);
+        return new Plan($policy, $moves, $notes, $current, $phpAfter, $audit?->packages());
     }
 
     /**

@@ -177,7 +177,13 @@ way ahead: the steps left for later runs.
 php bin/console uplift:plan                     # a table
 php bin/console uplift:plan --format=markdown   # or json
 php bin/console uplift:plan --outdated=outdated.json   # a saved composer outdated
+php bin/console uplift:plan --fail-on-flaws             # exit 1 on a published flaw (CI)
 ```
+
+With `--fail-on-flaws`, the exit code is 1 when an installed package has a published flaw,
+in every format (`table`, `json`, `markdown`); the JSON carries the packages under `flaws`
+(`null` when nothing was checked). It is also 1 when `composer audit` gave no answer or
+was skipped with `--no-audit`: silence is never taken for "no flaw".
 
 ### `uplift:apply`
 
