@@ -23,6 +23,9 @@ versioning follows [SemVer](https://semver.org/).
   composer refuse the update: Uplift now names it too and asks again.
 
 ### Added
+- `uplift:adopt --locale=zh`: the titles and explanations in Chinese. The command now reads
+  the accepted locales from `Texts::LOCALES` for its check, its help and its error message,
+  and a test holds every language file to the keys of the English one.
 - README: "Your tests decide", what an upgrade is worth without tests.
 - A test that the version number is the same in `ReportWriter::VERSION`, the newest
   `CHANGELOG.md` heading and `composer.json` `extra.branch-alias`.

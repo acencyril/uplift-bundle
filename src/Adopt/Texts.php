@@ -13,7 +13,7 @@ namespace Acencyril\UpliftBundle\Adopt;
 final class Texts
 {
     public const DOMAIN = 'uplift';
-    public const LOCALES = ['en', 'fr'];
+    public const LOCALES = ['en', 'fr', 'zh'];
 
     /** @var array<string, array<string, string>> */
     private array $files = [];
