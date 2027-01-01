@@ -20,6 +20,7 @@ final class Configuration implements ConfigurationInterface
             ->children()
                 ->scalarNode('project_dir')->defaultValue('%kernel.project_dir%')->info('the directory holding composer.json')->end()
                 ->scalarNode('report_dir')->defaultValue('%kernel.project_dir%/var/uplift')->info('where report.json and report.md are written')->end()
+                ->scalarNode('shelter_dir')->defaultValue('%kernel.project_dir%/var/uplift/shelter')->info('the copy the visitors read in read-only mode, and its switch; the web server must be able to read it')->end()
                 ->scalarNode('composer')->defaultValue('composer')->info('the composer binary')->end()
                 ->scalarNode('packagist_url')->defaultValue('https://repo.packagist.org')->end()
                 ->scalarNode('php_releases_url')->defaultValue('https://www.php.net')->end()

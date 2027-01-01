@@ -26,6 +26,10 @@ namespace Acencyril\UpliftBundle;
  *   UPLIFT_HUMAN_VALIDATION  1: an upgrade whose tests passed waits for a person (a pull
  *                        request, Rehearsal's Validate); 0: the job that runs Uplift merges it
  *                        and deploys, and rolls back if the site breaks (default 1)
+ *   UPLIFT_SHELTER       off|critical|high: the published flaws (composer audit, without the development
+ *                        packages) that make the site read-only until they are fixed, when
+ *                        uplift:shelter check runs (default off)
+ *   UPLIFT_SHELTER_URL   the public address of the site, for uplift:shelter prepare (default: none)
  *   UPLIFT_SKIP          releases never to move to, comma-separated package@version, e.g.
  *                        symfony@7.4.18,twig/twig@3.21.1 ("symfony" for the framework's packages):
  *                        a release that was shipped and rolled back. A newer one is tried again.
@@ -42,7 +46,8 @@ final class Policy
 {
     public const OWN_VENDOR_FLOOR = Level::Minor;
     public const ADOPT = ['off', 'propose', 'apply'];
-    public const VARIABLES = ['UPLIFT_ENABLED', 'UPLIFT_PHP', 'UPLIFT_SYMFONY', 'UPLIFT_PACKAGES', 'UPLIFT_SECURITY', 'UPLIFT_PHP_MAX', 'UPLIFT_OWN_VENDOR', 'UPLIFT_TEST_COMMAND', 'UPLIFT_ALLOW_UNTESTED', 'UPLIFT_ADOPT', 'UPLIFT_ADOPT_SKIP', 'UPLIFT_ADOPT_OPT_IN', 'UPLIFT_SKIP', 'UPLIFT_HUMAN_VALIDATION'];
+    public const SHELTER = ['off', 'critical', 'high'];
+    public const VARIABLES = ['UPLIFT_ENABLED', 'UPLIFT_PHP', 'UPLIFT_SYMFONY', 'UPLIFT_PACKAGES', 'UPLIFT_SECURITY', 'UPLIFT_PHP_MAX', 'UPLIFT_OWN_VENDOR', 'UPLIFT_TEST_COMMAND', 'UPLIFT_ALLOW_UNTESTED', 'UPLIFT_ADOPT', 'UPLIFT_ADOPT_SKIP', 'UPLIFT_ADOPT_OPT_IN', 'UPLIFT_SKIP', 'UPLIFT_HUMAN_VALIDATION', 'UPLIFT_SHELTER', 'UPLIFT_SHELTER_URL'];
 
     /**
      * @param list<string> $ownVendors
@@ -65,7 +70,12 @@ final class Policy
         public readonly bool $humanValidation = true,
         public readonly Level $security = Level::Off,
         public readonly bool $allowUntested = false,
+        public readonly string $shelter = 'off',
+        public readonly string $shelterUrl = '',
     ) {
+        if (!\in_array($shelter, self::SHELTER, true)) {
+            throw new \InvalidArgumentException(sprintf('UPLIFT_SHELTER must be off, critical or high, "%s" given.', $shelter));
+        }
         if (Level::Major === $security) {
             throw new \InvalidArgumentException('UPLIFT_SECURITY must be off, patch or minor: a major is never taken on its own.');
         }
@@ -123,6 +133,8 @@ final class Policy
             !\in_array($human, ['0', 'false'], true),
             Level::fromSetting('UPLIFT_SECURITY', $get('UPLIFT_SECURITY'), Level::Off),
             \in_array($untested, ['1', 'true'], true),
+            strtolower((string) $get('UPLIFT_SHELTER')) ?: 'off',
+            (string) $get('UPLIFT_SHELTER_URL'),
         );
     }
 

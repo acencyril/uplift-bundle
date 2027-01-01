@@ -78,6 +78,8 @@ changer le code :
 | `UPLIFT_ALLOW_UNTESTED` | `0`, `1` | `0` | à `0`, un projet sans aucun test a son rapport et rien ne change ; à `1`, les mises à jour sont faites et marquées `untested` ; à partir de la 0.7, après sa première bêta |
 | `UPLIFT_ADOPT`, `UPLIFT_ADOPT_SKIP`, `UPLIFT_ADOPT_OPT_IN` | voir [Les nouveautés](#les-nouveautés-pas-seulement-les-dépréciations) | `propose` | |
 | `UPLIFT_HUMAN_VALIDATION` | `0`, `1` | `1` | recopiée dans `report.json` (`policy.human_validation`) pour le job qui lance Uplift : `1`, une mise à jour attend une personne ; `0`, votre job peut la fusionner. Uplift n'en fait rien d'autre (voir [plus bas](#ce-que-fait-uplift-et-ce-qui-reste-à-vous)) |
+| `UPLIFT_SHELTER` | `off`, `critical`, `high` | `off` | les failles publiées qui passent le site en lecture seule jusqu'à leur correction (voir [plus bas](#la-lecture-seule-pendant-une-faille-grave)) |
+| `UPLIFT_SHELTER_URL` | une adresse | vide | l'adresse publique du site, visitée pour faire la copie |
 | `UPLIFT_SKIP` | `paquet@version`, séparés par des virgules (`symfony@7.4.18` pour le framework) | aucun | des versions vers lesquelles ne jamais monter, ex. une que votre déploiement a retirée |
 
 Un niveau est la plus grande montée faite automatiquement. Au-delà, la montée est
@@ -332,6 +334,56 @@ final class MyAdoption implements Adoption
 }
 ```
 
+## La lecture seule pendant une faille grave
+
+Éteinte par défaut. Tant qu'une faille grave est ouverte, vos visiteurs lisent une copie du site,
+avec un bandeau. Le serveur web la montre comme de simples fichiers : PHP ne reçoit plus rien
+d'eux, donc la faille n'est plus joignable depuis le site. Une fois le correctif installé, le
+site revient tout seul.
+
+**Ce qui est coupé pendant ce temps :** les comptes, les formulaires, la recherche et les
+paiements. Un lien avec un réglage (`?page=2`) montre la page sans ce réglage, et une page qui
+prend ses données dans une API n'en montre aucune. Réfléchissez-y pour une boutique.
+
+1. Faites la copie. La commande visite le site comme un visiteur sans compte :
+
+   ```bash
+   php bin/console uplift:shelter prepare --url=https://www.exemple.fr
+   ```
+
+2. Posez les règles dans la configuration du serveur web, une seule fois, puis rechargez-le
+   (`--server=nginx`, `apache` ou `caddy` ; `caddy` pour FrankenPHP) :
+
+   ```bash
+   php bin/console uplift:shelter rules --server=nginx
+   ```
+
+3. Essayez : `uplift:shelter close`, regardez le site, `uplift:shelter open`.
+4. Rendez-le automatique :
+
+   ```dotenv
+   UPLIFT_SHELTER=critical        # off | critical | high
+   UPLIFT_SHELTER_URL=https://www.exemple.fr
+   ```
+
+   ```cron
+   */5 * * * * cd /srv/app && php bin/console uplift:shelter check
+   0 4 * * *   cd /srv/app && php bin/console uplift:shelter prepare
+   ```
+
+`check` lance `composer audit --locked --no-dev`. Il ferme le site quand une faille de cette
+gravité est publiée pour ce qui est installé, et le rouvre quand il n'y en a plus. Si l'audit ne
+répond pas, rien ne bouge. Un site fermé à la main se rouvre à la main ; un site rouvert à la main
+ne se referme pas pour les mêmes failles. `check` ne répare rien : c'est `uplift:apply`, ou vous,
+qui installez le correctif.
+
+L'interrupteur est un fichier dans `shelter_dir` (`var/uplift/shelter` par défaut). Gardez ce
+dossier hors du dossier public et d'une mise en ligne à l'autre, lisible par le serveur web, et
+partagé avec lui s'il tourne dans un autre conteneur. Pour voir le vrai site pendant qu'il est
+fermé, envoyez l'en-tête `X-Uplift-Shelter` avec le contenu du fichier `key`.
+
+Pas couvert : une faille que personne n'a encore publiée, ou une faille de PHP ou du serveur web.
+
 ## Installation et configuration
 
 ```bash
@@ -392,6 +444,8 @@ UPLIFT_ADOPT_SKIP=
 UPLIFT_ADOPT_OPT_IN=
 UPLIFT_SKIP=
 UPLIFT_HUMAN_VALIDATION=1
+UPLIFT_SHELTER=off
+UPLIFT_SHELTER_URL=
 ```
 
 Les valeurs qui changent d'une machine à l'autre (`UPLIFT_ENABLED=1` là où les mises à jour

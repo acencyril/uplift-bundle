@@ -81,6 +81,28 @@ final class AuditReport
         return '';
     }
 
+    /**
+     * The flaws published with one of these severities, as "package|id". One published without a severity is not
+     * in: nobody said how serious it is.
+     *
+     * @param list<string> $severities
+     *
+     * @return list<string>
+     */
+    public function having(array $severities): array
+    {
+        $out = [];
+        foreach ($this->packages as $package => $flaws) {
+            foreach ($flaws as $f) {
+                if (\in_array($f['severity'], $severities, true)) {
+                    $out[] = $package.'|'.$f['id'];
+                }
+            }
+        }
+
+        return array_values(array_unique($out));
+    }
+
     /** Whether a version is out of reach of every flaw listed. A range that cannot be read counts as reached. */
     public function safe(string $package, Version $version): bool
     {

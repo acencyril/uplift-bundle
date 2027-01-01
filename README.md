@@ -73,6 +73,8 @@ a code change:
 | `UPLIFT_ALLOW_UNTESTED` | `0`, `1` | `0` | at `0`, a project without a single test is reported on, never changed; at `1`, the moves are applied and marked `untested`; from 0.7, after its first beta |
 | `UPLIFT_ADOPT`, `UPLIFT_ADOPT_SKIP`, `UPLIFT_ADOPT_OPT_IN` | see [New features](#new-features-not-just-deprecations) | `propose` | |
 | `UPLIFT_HUMAN_VALIDATION` | `0`, `1` | `1` | written to `report.json` (`policy.human_validation`) for the job that runs Uplift: `1`, an upgrade waits for a person; `0`, your job may merge it. Uplift itself does nothing more with it (see [below](#what-uplift-does-and-what-stays-yours)) |
+| `UPLIFT_SHELTER` | `off`, `critical`, `high` | `off` | the published flaws that make the site read-only until they are fixed (see [below](#read-only-mode-during-a-grave-flaw)) |
+| `UPLIFT_SHELTER_URL` | a URL | empty | the public address of the site, visited to make the copy |
 | `UPLIFT_SKIP` | `package@version`, comma-separated (`symfony@7.4.18` for the framework) | none | releases never to move to, e.g. one your deploy rolled back |
 
 A level is the largest move done automatically. Anything larger is **proposed** in the
@@ -321,6 +323,55 @@ final class MyAdoption implements Adoption
 }
 ```
 
+## Read-only mode during a grave flaw
+
+Off by default. While a grave flaw is open, your visitors read a copy of the site, with a
+banner. The web server shows it as plain files: PHP receives nothing from them, so the flaw
+cannot be reached from the site. Once the fix is installed, the site comes back by itself.
+
+**What is off meanwhile:** accounts, forms, search and payments. A link with a query
+(`?page=2`) shows the page without it, and a page that gets its data from an API shows none.
+Think twice for a shop.
+
+1. Make the copy. The command visits the site as anybody would, without an account:
+
+   ```bash
+   php bin/console uplift:shelter prepare --url=https://www.example.com
+   ```
+
+2. Put the rules in the configuration of the web server, once, then reload it
+   (`--server=nginx`, `apache` or `caddy`; `caddy` for FrankenPHP):
+
+   ```bash
+   php bin/console uplift:shelter rules --server=nginx
+   ```
+
+3. Try it: `uplift:shelter close`, look at the site, `uplift:shelter open`.
+4. Make it automatic:
+
+   ```dotenv
+   UPLIFT_SHELTER=critical        # off | critical | high
+   UPLIFT_SHELTER_URL=https://www.example.com
+   ```
+
+   ```cron
+   */5 * * * * cd /srv/app && php bin/console uplift:shelter check
+   0 4 * * *   cd /srv/app && php bin/console uplift:shelter prepare
+   ```
+
+`check` runs `composer audit --locked --no-dev`. It closes the site when a flaw of that
+severity is published for what is installed, and opens it when none is left. If the audit does
+not answer, nothing moves. A site closed by hand is only opened by hand; a site you open by hand
+is not closed again for the same flaws. `check` repairs nothing: `uplift:apply`, or you, install
+the fix.
+
+The switch is a file in `shelter_dir` (`var/uplift/shelter` by default). Keep that directory
+outside the public folder and from one release to the next, readable by the web server, and
+shared with it when it runs in another container. To look at the real site while it is closed,
+send the header `X-Uplift-Shelter` with the value of the `key` file.
+
+Not covered: a flaw nobody has published yet, and one in PHP itself or in the web server.
+
 ## Installation and configuration
 
 ```bash
@@ -355,6 +406,7 @@ Acencyril\UpliftBundle\UpliftBundle::class => ['all' => true],
 # config/packages/uplift.yaml: only where things are; what may move is the policy
 uplift:
     report_dir: '%kernel.project_dir%/var/uplift'
+    shelter_dir: '%kernel.project_dir%/var/uplift/shelter'   # see "Read-only mode"
     composer: 'composer'                          # the composer binary
     project_dir: '%kernel.project_dir%'           # where composer.json is
     packagist_url: 'https://repo.packagist.org'   # see "Private packages"
@@ -380,6 +432,8 @@ UPLIFT_ADOPT_SKIP=
 UPLIFT_ADOPT_OPT_IN=
 UPLIFT_SKIP=
 UPLIFT_HUMAN_VALIDATION=1
+UPLIFT_SHELTER=off
+UPLIFT_SHELTER_URL=
 ```
 
 Set the values that differ per machine (`UPLIFT_ENABLED=1` where upgrades run) in the

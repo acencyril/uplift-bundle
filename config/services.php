@@ -15,6 +15,7 @@ use Acencyril\UpliftBundle\Apply\Applier;
 use Acencyril\UpliftBundle\Command\AdoptCommand;
 use Acencyril\UpliftBundle\Command\ApplyCommand;
 use Acencyril\UpliftBundle\Command\PlanCommand;
+use Acencyril\UpliftBundle\Command\ShelterCommand;
 use Acencyril\UpliftBundle\Plan\Planner;
 use Acencyril\UpliftBundle\Policy;
 use Acencyril\UpliftBundle\Runner\ProcessRunner;
@@ -61,4 +62,6 @@ return static function (ContainerConfigurator $c): void {
         ->tag('console.command', ['command' => 'uplift:apply']);
     $services->set(AdoptCommand::class)->args([service(Uplift::class), service(Adopter::class), '%kernel.project_dir%/var/uplift', ['src']])
         ->tag('console.command', ['command' => 'uplift:adopt']);
+    $services->set(ShelterCommand::class)->args([service(Runner::class), service(Policy::class), '%kernel.project_dir%/var/uplift/shelter', '%kernel.project_dir%', 'composer'])
+        ->tag('console.command', ['command' => 'uplift:shelter']);
 };
