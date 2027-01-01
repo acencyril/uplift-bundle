@@ -6,11 +6,16 @@ versioning follows [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.0-beta3] — 2027-01-01
+
 ### Added
 - `uplift:shelter`: read-only mode, off by default. While a grave flaw is open (`UPLIFT_SHELTER=critical`
   or `high`), the web server shows a copy of the site made beforehand and PHP receives nothing from the
   visitors; the site comes back once the flaw is fixed. Rules for nginx, Apache and Caddy/FrankenPHP.
   New: `UPLIFT_SHELTER`, `UPLIFT_SHELTER_URL`, `shelter_dir`.
+- `UPLIFT_SHELTER_PHP`: the published flaws of PHP itself (the PHP project's advisories) close the site
+  too, without the ones of another server or of an extension that is not loaded. New: `php_advisories_url`.
+- `--via` and `UPLIFT_SHELTER_VIA`: where to reach the site when the command runs in another container.
 
 ## [0.7.0-beta2] — 2026-12-30
 

@@ -29,7 +29,12 @@ namespace Acencyril\UpliftBundle;
  *   UPLIFT_SHELTER       off|critical|high: the published flaws (composer audit, without the development
  *                        packages) that make the site read-only until they are fixed, when
  *                        uplift:shelter check runs (default off)
+ *   UPLIFT_SHELTER_PHP   off|frankenphp|fpm|apache|cgi: what serves the site. Other than off, the flaws of PHP
+ *                        itself count too, the ones of another server or of an extension that is not
+ *                        loaded left out (default off)
  *   UPLIFT_SHELTER_URL   the public address of the site, for uplift:shelter prepare (default: none)
+ *   UPLIFT_SHELTER_VIA   where uplift:shelter prepare reaches the site when that is not its public
+ *                        address, e.g. http://app:80 from another container (default: none)
  *   UPLIFT_SKIP          releases never to move to, comma-separated package@version, e.g.
  *                        symfony@7.4.18,twig/twig@3.21.1 ("symfony" for the framework's packages):
  *                        a release that was shipped and rolled back. A newer one is tried again.
@@ -47,7 +52,8 @@ final class Policy
     public const OWN_VENDOR_FLOOR = Level::Minor;
     public const ADOPT = ['off', 'propose', 'apply'];
     public const SHELTER = ['off', 'critical', 'high'];
-    public const VARIABLES = ['UPLIFT_ENABLED', 'UPLIFT_PHP', 'UPLIFT_SYMFONY', 'UPLIFT_PACKAGES', 'UPLIFT_SECURITY', 'UPLIFT_PHP_MAX', 'UPLIFT_OWN_VENDOR', 'UPLIFT_TEST_COMMAND', 'UPLIFT_ALLOW_UNTESTED', 'UPLIFT_ADOPT', 'UPLIFT_ADOPT_SKIP', 'UPLIFT_ADOPT_OPT_IN', 'UPLIFT_SKIP', 'UPLIFT_HUMAN_VALIDATION', 'UPLIFT_SHELTER', 'UPLIFT_SHELTER_URL'];
+    public const SHELTER_PHP = ['off', 'frankenphp', 'fpm', 'apache', 'cgi'];
+    public const VARIABLES = ['UPLIFT_ENABLED', 'UPLIFT_PHP', 'UPLIFT_SYMFONY', 'UPLIFT_PACKAGES', 'UPLIFT_SECURITY', 'UPLIFT_PHP_MAX', 'UPLIFT_OWN_VENDOR', 'UPLIFT_TEST_COMMAND', 'UPLIFT_ALLOW_UNTESTED', 'UPLIFT_ADOPT', 'UPLIFT_ADOPT_SKIP', 'UPLIFT_ADOPT_OPT_IN', 'UPLIFT_SKIP', 'UPLIFT_HUMAN_VALIDATION', 'UPLIFT_SHELTER', 'UPLIFT_SHELTER_PHP', 'UPLIFT_SHELTER_URL', 'UPLIFT_SHELTER_VIA'];
 
     /**
      * @param list<string> $ownVendors
@@ -72,7 +78,12 @@ final class Policy
         public readonly bool $allowUntested = false,
         public readonly string $shelter = 'off',
         public readonly string $shelterUrl = '',
+        public readonly string $shelterPhp = 'off',
+        public readonly string $shelterVia = '',
     ) {
+        if (!\in_array($shelterPhp, self::SHELTER_PHP, true)) {
+            throw new \InvalidArgumentException(sprintf('UPLIFT_SHELTER_PHP must be off, frankenphp, fpm, apache or cgi, "%s" given.', $shelterPhp));
+        }
         if (!\in_array($shelter, self::SHELTER, true)) {
             throw new \InvalidArgumentException(sprintf('UPLIFT_SHELTER must be off, critical or high, "%s" given.', $shelter));
         }
@@ -135,6 +146,8 @@ final class Policy
             \in_array($untested, ['1', 'true'], true),
             strtolower((string) $get('UPLIFT_SHELTER')) ?: 'off',
             (string) $get('UPLIFT_SHELTER_URL'),
+            strtolower((string) $get('UPLIFT_SHELTER_PHP')) ?: 'off',
+            (string) $get('UPLIFT_SHELTER_VIA'),
         );
     }
 

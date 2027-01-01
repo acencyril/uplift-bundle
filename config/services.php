@@ -21,6 +21,8 @@ use Acencyril\UpliftBundle\Policy;
 use Acencyril\UpliftBundle\Runner\ProcessRunner;
 use Acencyril\UpliftBundle\Runner\Runner;
 use Acencyril\UpliftBundle\Source\PackagistSource;
+use Acencyril\UpliftBundle\Source\PhpAdvisorySource;
+use Acencyril\UpliftBundle\Source\PhpFlawSource;
 use Acencyril\UpliftBundle\Source\PhpNetSource;
 use Acencyril\UpliftBundle\Source\PhpReleaseSource;
 use Acencyril\UpliftBundle\Source\ReleaseSource;
@@ -40,6 +42,9 @@ return static function (ContainerConfigurator $c): void {
     $services->alias(ReleaseSource::class, PackagistSource::class);
     $services->set(PhpNetSource::class)->args([service('http_client')->nullOnInvalid(), 'https://www.php.net']);
     $services->alias(PhpReleaseSource::class, PhpNetSource::class);
+
+    $services->set(PhpAdvisorySource::class)->args([service('http_client')->nullOnInvalid(), 'https://api.github.com/repos/php/php-src/security-advisories', '']);
+    $services->alias(PhpFlawSource::class, PhpAdvisorySource::class);
 
     $services->set(ProcessRunner::class);
     $services->alias(Runner::class, ProcessRunner::class);
@@ -62,6 +67,6 @@ return static function (ContainerConfigurator $c): void {
         ->tag('console.command', ['command' => 'uplift:apply']);
     $services->set(AdoptCommand::class)->args([service(Uplift::class), service(Adopter::class), '%kernel.project_dir%/var/uplift', ['src']])
         ->tag('console.command', ['command' => 'uplift:adopt']);
-    $services->set(ShelterCommand::class)->args([service(Runner::class), service(Policy::class), '%kernel.project_dir%/var/uplift/shelter', '%kernel.project_dir%', 'composer'])
+    $services->set(ShelterCommand::class)->args([service(Runner::class), service(Policy::class), '%kernel.project_dir%/var/uplift/shelter', '%kernel.project_dir%', 'composer', service(PhpFlawSource::class)])
         ->tag('console.command', ['command' => 'uplift:shelter']);
 };

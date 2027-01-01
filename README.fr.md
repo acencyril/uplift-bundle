@@ -79,7 +79,9 @@ changer le code :
 | `UPLIFT_ADOPT`, `UPLIFT_ADOPT_SKIP`, `UPLIFT_ADOPT_OPT_IN` | voir [Les nouveautés](#les-nouveautés-pas-seulement-les-dépréciations) | `propose` | |
 | `UPLIFT_HUMAN_VALIDATION` | `0`, `1` | `1` | recopiée dans `report.json` (`policy.human_validation`) pour le job qui lance Uplift : `1`, une mise à jour attend une personne ; `0`, votre job peut la fusionner. Uplift n'en fait rien d'autre (voir [plus bas](#ce-que-fait-uplift-et-ce-qui-reste-à-vous)) |
 | `UPLIFT_SHELTER` | `off`, `critical`, `high` | `off` | les failles publiées qui passent le site en lecture seule jusqu'à leur correction (voir [plus bas](#la-lecture-seule-pendant-une-faille-grave)) |
+| `UPLIFT_SHELTER_PHP` | `off`, `frankenphp`, `fpm`, `apache`, `cgi` | `off` | ce qui sert le site : les failles graves de PHP lui-même comptent aussi |
 | `UPLIFT_SHELTER_URL` | une adresse | vide | l'adresse publique du site, visitée pour faire la copie |
+| `UPLIFT_SHELTER_VIA` | une adresse | vide | où joindre le site pour le copier, quand ce n'est pas son adresse publique (`http://app:80`) |
 | `UPLIFT_SKIP` | `paquet@version`, séparés par des virgules (`symfony@7.4.18` pour le framework) | aucun | des versions vers lesquelles ne jamais monter, ex. une que votre déploiement a retirée |
 
 Un niveau est la plus grande montée faite automatiquement. Au-delà, la montée est
@@ -363,6 +365,7 @@ prend ses données dans une API n'en montre aucune. Réfléchissez-y pour une bo
 
    ```dotenv
    UPLIFT_SHELTER=critical        # off | critical | high
+   UPLIFT_SHELTER_PHP=fpm         # off | frankenphp | fpm | apache | cgi
    UPLIFT_SHELTER_URL=https://www.exemple.fr
    ```
 
@@ -377,6 +380,14 @@ répond pas, rien ne bouge. Un site fermé à la main se rouvre à la main ; un 
 ne se referme pas pour les mêmes failles. `check` ne répare rien : c'est `uplift:apply`, ou vous,
 qui installez le correctif.
 
+**PHP lui-même.** `UPLIFT_SHELTER_PHP` dit ce qui sert le site. `check` lit alors aussi les
+[avis du projet PHP](https://github.com/php/php-src/security/advisories), une fois par heure au
+plus. Il laisse de côté les failles d'un autre serveur (`sapi-fpm` quand c'est FrankenPHP qui vous
+sert) et celles d'une extension qui n'est pas chargée. Une faille grave que votre branche de PHP ne
+corrigera jamais est signalée, mais ne ferme pas le site : il resterait fermé pour toujours. Lancez
+`check` avec le PHP qui sert le site. Laissez `off` avec les paquets PHP de Debian, Ubuntu ou Red
+Hat : ils corrigent une faille sans changer le numéro de version, le site se fermerait pour rien.
+
 `UPLIFT_SHELTER=off` éteint tout : le prochain `check` rouvre un site qu'une faille avait fermé.
 
 L'interrupteur est un fichier dans `shelter_dir` (`var/uplift/shelter` par défaut). Gardez ce
@@ -384,7 +395,12 @@ dossier hors du dossier public et d'une mise en ligne à l'autre, lisible par le
 partagé avec lui s'il tourne dans un autre conteneur. Pour voir le vrai site pendant qu'il est
 fermé, envoyez l'en-tête `X-Uplift-Shelter` avec le contenu du fichier `key`.
 
-Pas couvert : une faille que personne n'a encore publiée, ou une faille de PHP ou du serveur web.
+Dans un autre conteneur, donnez l'adresse à joindre : `--via=http://app:80` (ou
+`UPLIFT_SHELTER_VIA`). Avec Docker, laissez le conteneur écrire les règles à son démarrage, pour que la clé ne soit jamais
+dans votre dépôt : `php bin/console uplift:shelter rules --server=caddy > /etc/caddy/shelter.caddy`,
+et `import /etc/caddy/shelter*.caddy` dans le bloc du site.
+
+Pas couvert : une faille que personne n'a encore publiée, ou une faille du serveur web.
 
 ## Installation et configuration
 
@@ -447,7 +463,9 @@ UPLIFT_ADOPT_OPT_IN=
 UPLIFT_SKIP=
 UPLIFT_HUMAN_VALIDATION=1
 UPLIFT_SHELTER=off
+UPLIFT_SHELTER_PHP=off
 UPLIFT_SHELTER_URL=
+UPLIFT_SHELTER_VIA=
 ```
 
 Les valeurs qui changent d'une machine à l'autre (`UPLIFT_ENABLED=1` là où les mises à jour

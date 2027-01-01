@@ -7,7 +7,9 @@ namespace Acencyril\UpliftBundle\Command;
 use Acencyril\UpliftBundle\Policy;
 use Acencyril\UpliftBundle\Runner\Runner;
 use Acencyril\UpliftBundle\Shelter\Shelter;
+use Acencyril\UpliftBundle\Semver\Version;
 use Acencyril\UpliftBundle\Source\AuditReport;
+use Acencyril\UpliftBundle\Source\PhpFlawSource;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -26,6 +28,8 @@ final class ShelterCommand extends Command
         private readonly string $shelterDir,
         private readonly string $projectDir,
         private readonly string $composer = 'composer',
+        private readonly ?PhpFlawSource $phpFlaws = null,
+        private readonly ?string $runtime = null,
     ) {
         parent::__construct();
     }
@@ -35,6 +39,7 @@ final class ShelterCommand extends Command
         $this
             ->addArgument('action', InputArgument::REQUIRED, implode(', ', self::ACTIONS))
             ->addOption('url', null, InputOption::VALUE_REQUIRED, 'prepare: the public address of the site (default: UPLIFT_SHELTER_URL)')
+            ->addOption('via', null, InputOption::VALUE_REQUIRED, 'prepare: where to reach the site from here when it is not its public address (http://app:80); default: UPLIFT_SHELTER_VIA', null)
             ->addOption('server', null, InputOption::VALUE_REQUIRED, 'rules: nginx, apache or caddy (caddy for FrankenPHP)', 'nginx')
             ->setHelp(<<<'HELP'
                   <info>prepare</info>  visits the site as anybody would and keeps what it reads; every night
@@ -55,7 +60,7 @@ final class ShelterCommand extends Command
             $shelter = new Shelter($this->shelterDir);
             switch ($input->getArgument('action')) {
                 case 'prepare':
-                    $output->writeln($shelter->prepare((string) ($input->getOption('url') ?? $this->policy->shelterUrl)));
+                    $output->writeln($shelter->prepare((string) ($input->getOption('url') ?? $this->policy->shelterUrl), (string) ($input->getOption('via') ?? $this->policy->shelterVia)));
 
                     return Command::SUCCESS;
                 case 'rules':
@@ -97,17 +102,64 @@ final class ShelterCommand extends Command
 
             return Command::SUCCESS;
         }
+        $high = 'high' === $this->policy->shelter;
+        $known = true;
+        $grave = [];
         $run = $this->runner->run([$this->composer, 'audit', '--locked', '--no-dev', '--format=json', '--no-interaction'], $this->projectDir, 120);
         if (null === $report = AuditReport::fromOutput($run->output)) {
+            $known = false;
+            $output->writeln('<error>composer audit gave no answer: the published flaws of the packages were NOT checked.</error>');
+        } else {
+            $grave = $report->having($high ? ['critical', 'high'] : ['critical']);
+        }
+        if ('off' === $this->policy->shelterPhp) {
+            $output->writeln('The flaws of PHP itself are not looked at (UPLIFT_SHELTER_PHP is off).');
+        } else {
+            try {
+                array_push($grave, ...$this->php($high, $output));
+            } catch (\RuntimeException $e) {
+                $known = false;
+                $output->writeln('<error>'.$e->getMessage().' They were NOT checked.</error>');
+            }
+        }
+        if (!$known && [] === $grave) {
             // "could not look" is not "nothing found": a closed site stays closed
-            $output->writeln('<error>composer audit gave no answer: the published flaws were NOT checked, nothing moves.</error>');
+            $output->writeln('Nothing moves.');
 
             return Command::FAILURE;
         }
-        $grave = $report->having('high' === $this->policy->shelter ? ['critical', 'high'] : ['critical']);
         $said = $shelter->follow($grave);
         $output->writeln($said ?? ($shelter->closed() ? 'The site stays read-only.' : 'Nothing that closes the site.'));
 
-        return Command::SUCCESS;
+        return $known ? Command::SUCCESS : Command::FAILURE;
+    }
+
+    /** @return list<string> */
+    private function php(bool $high, OutputInterface $output): array
+    {
+        if (null === $this->phpFlaws) {
+            return [];
+        }
+        $version = Version::of(sprintf('%d.%d.%d', \PHP_MAJOR_VERSION, \PHP_MINOR_VERSION, \PHP_RELEASE_VERSION));
+        $version = null === $this->runtime ? $version : Version::of($this->runtime);
+        $extensions = array_map('strtolower', get_loaded_extensions());
+        $out = [];
+        $old = 0;
+        foreach ($this->phpFlaws->flaws() as $f) {
+            if ('critical' !== $f->severity && !($high && 'high' === $f->severity && $f->open())) {
+                continue;
+            }
+            $touched = $f->touches($version, $this->policy->shelterPhp, $extensions);
+            $old += null === $touched ? 1 : 0;
+            if (true === $touched) {
+                $out[] = 'php|'.$f->id;
+            }
+        }
+        if ($old > 0) {
+            // closed until a fix that never comes: it is a move to another branch that is missing
+            $output->writeln(sprintf('<comment>PHP %s has %d grave flaw%s that its branch will not fix: move to a supported one. The site is not closed for that.</comment>', $version, $old, $old > 1 ? 's' : ''));
+        }
+
+        return $out;
     }
 }

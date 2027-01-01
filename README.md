@@ -74,7 +74,9 @@ a code change:
 | `UPLIFT_ADOPT`, `UPLIFT_ADOPT_SKIP`, `UPLIFT_ADOPT_OPT_IN` | see [New features](#new-features-not-just-deprecations) | `propose` | |
 | `UPLIFT_HUMAN_VALIDATION` | `0`, `1` | `1` | written to `report.json` (`policy.human_validation`) for the job that runs Uplift: `1`, an upgrade waits for a person; `0`, your job may merge it. Uplift itself does nothing more with it (see [below](#what-uplift-does-and-what-stays-yours)) |
 | `UPLIFT_SHELTER` | `off`, `critical`, `high` | `off` | the published flaws that make the site read-only until they are fixed (see [below](#read-only-mode-during-a-grave-flaw)) |
+| `UPLIFT_SHELTER_PHP` | `off`, `frankenphp`, `fpm`, `apache`, `cgi` | `off` | what serves the site: the grave flaws of PHP itself count too |
 | `UPLIFT_SHELTER_URL` | a URL | empty | the public address of the site, visited to make the copy |
+| `UPLIFT_SHELTER_VIA` | a URL | empty | where to reach the site to copy it, when it is not its public address (`http://app:80`) |
 | `UPLIFT_SKIP` | `package@version`, comma-separated (`symfony@7.4.18` for the framework) | none | releases never to move to, e.g. one your deploy rolled back |
 
 A level is the largest move done automatically. Anything larger is **proposed** in the
@@ -351,6 +353,7 @@ Think twice for a shop.
 
    ```dotenv
    UPLIFT_SHELTER=critical        # off | critical | high
+   UPLIFT_SHELTER_PHP=fpm         # off | frankenphp | fpm | apache | cgi
    UPLIFT_SHELTER_URL=https://www.example.com
    ```
 
@@ -365,6 +368,14 @@ not answer, nothing moves. A site closed by hand is only opened by hand; a site 
 is not closed again for the same flaws. `check` repairs nothing: `uplift:apply`, or you, install
 the fix.
 
+**PHP itself.** `UPLIFT_SHELTER_PHP` names what serves the site. `check` then also reads the
+[advisories of the PHP project](https://github.com/php/php-src/security/advisories), once an hour
+at most. It leaves out the flaws of another server (`sapi-fpm` when FrankenPHP serves you) and of
+an extension that is not loaded. A grave flaw your PHP branch will never get a fix for is said, and
+does not close the site: it would stay closed for ever. Run `check` with the PHP that serves the
+site. Keep this `off` with the PHP packages of Debian, Ubuntu or Red Hat: they fix a flaw without
+changing the version number, so the site would close for nothing.
+
 `UPLIFT_SHELTER=off` turns it all off: the next `check` opens a site that a flaw had closed.
 
 The switch is a file in `shelter_dir` (`var/uplift/shelter` by default). Keep that directory
@@ -372,7 +383,12 @@ outside the public folder and from one release to the next, readable by the web 
 shared with it when it runs in another container. To look at the real site while it is closed,
 send the header `X-Uplift-Shelter` with the value of the `key` file.
 
-Not covered: a flaw nobody has published yet, and one in PHP itself or in the web server.
+In another container, give the address to connect to: `--via=http://app:80` (or
+`UPLIFT_SHELTER_VIA`). With Docker, let the container write the rules when it starts, so that the key is never in your
+repository: `php bin/console uplift:shelter rules --server=caddy > /etc/caddy/shelter.caddy`, and
+`import /etc/caddy/shelter*.caddy` in the site's block.
+
+Not covered: a flaw nobody has published yet, and one in the web server.
 
 ## Installation and configuration
 
@@ -435,7 +451,9 @@ UPLIFT_ADOPT_OPT_IN=
 UPLIFT_SKIP=
 UPLIFT_HUMAN_VALIDATION=1
 UPLIFT_SHELTER=off
+UPLIFT_SHELTER_PHP=off
 UPLIFT_SHELTER_URL=
+UPLIFT_SHELTER_VIA=
 ```
 
 Set the values that differ per machine (`UPLIFT_ENABLED=1` where upgrades run) in the

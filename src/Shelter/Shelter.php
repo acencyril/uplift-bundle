@@ -28,6 +28,7 @@ final class Shelter
     private const CLOSED = '#/(log-?(in|out|off)|sign-?(in|up|out)|connexion|deconnexion|admin|administrator|wp-admin|wp-login\.php|wp-json|xmlrpc\.php|register|inscription|panier|cart|basket|checkout|commande|order|compte|mon-compte|account|my-account|profile?|profil|api|_profiler|_wdt)(/|\.|$)#i';
 
     private string $base = '';
+    private string $via = '';
     private int $bytes = 0;
     private float $end = 0.0;
     /** @var array<string, true> */
@@ -121,8 +122,13 @@ final class Shelter
     }
 
     /** Visits the site as anybody would, and keeps what it reads. The copy of before stays until this one is whole. */
-    public function prepare(string $url): string
+    public function prepare(string $url, string $via = ''): string
     {
+        // behind a proxy, the site is asked where it is, as if it had been reached at its public address
+        if ('' !== $via && !preg_match('#^https?://[A-Za-z0-9._-]+(:\d+)?$#D', $via = rtrim($via, '/'))) {
+            throw new \RuntimeException('--via is the address to connect to, like http://app:80');
+        }
+        $this->via = $via;
         if ($this->closed()) {
             throw new \RuntimeException('The site is read-only right now: its copy is not made again.');
         }
@@ -131,15 +137,7 @@ final class Shelter
         }
         $this->base = $m[1];
         $this->end = microtime(true) + self::SECONDS;
-        foreach (['', '/public'] as $d) {
-            if (!is_dir($this->dir.$d) && !@mkdir($this->dir.$d, 0o755, true)) {
-                throw new \RuntimeException('This account cannot create '.$this->dir.'.');
-            }
-            @chmod($this->dir.$d, 0o755);
-        }
-        if ('' === $this->key()) {
-            $this->put('key', bin2hex(random_bytes(16))."\n", 0o600);
-        }
+        $this->folder();
         $lock = fopen($this->dir.'/lock', 'c');
         if (false === $lock || !flock($lock, \LOCK_EX | \LOCK_NB)) {
             throw new \RuntimeException('This copy is already being made.');
@@ -455,7 +453,7 @@ final class Shelter
     /** @return array{int, string, string, string} status, type, text, where it leads */
     private function get(string $path): array
     {
-        $f = @fopen($this->base.$path, 'r', false, stream_context_create(['http' => ['timeout' => 30, 'ignore_errors' => true, 'follow_location' => 0, 'header' => "User-Agent: uplift-shelter\r\nAccept: text/html,*/*\r\nConnection: close"]]));
+        $f = @fopen(($this->via ?: $this->base).$path, 'r', false, stream_context_create(['http' => ['timeout' => 30, 'ignore_errors' => true, 'follow_location' => 0, 'header' => "User-Agent: uplift-shelter\r\nAccept: text/html,*/*\r\nConnection: close".('' === $this->via ? '' : "\r\nHost: ".substr((string) strstr($this->base, '://'), 3)."\r\nX-Forwarded-Proto: ".explode(':', $this->base)[0])]]));
         if (false === $f) {
             return [0, '', '', ''];
         }
@@ -474,14 +472,26 @@ final class Shelter
         ];
     }
 
+    /** The folder and its key. A container can ask for the rules before the first copy: nothing closes without one. */
+    private function folder(): void
+    {
+        foreach (['', '/public'] as $d) {
+            if (!is_dir($this->dir.$d) && !@mkdir($this->dir.$d, 0o755, true)) {
+                throw new \RuntimeException('This account cannot create '.$this->dir.'.');
+            }
+            @chmod($this->dir.$d, 0o755);
+        }
+        if ('' === $this->key()) {
+            $this->put('key', bin2hex(random_bytes(16))."\n", 0o600);
+        }
+    }
+
     /** What the web server must be told, once. */
     public function rules(string $server): string
     {
         $d = rtrim($this->dir, '/');
+        $this->folder();
         $key = $this->key();
-        if ('' === $key) {
-            throw new \RuntimeException('Make the copy first: uplift:shelter prepare.');
-        }
         switch ($server) {
             case 'nginx':
                 return <<<TXT
