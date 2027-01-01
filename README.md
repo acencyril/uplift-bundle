@@ -383,6 +383,9 @@ outside the public folder and from one release to the next, readable by the web 
 shared with it when it runs in another container. To look at the real site while it is closed,
 send the header `X-Uplift-Shelter` with the value of the `key` file.
 
+When the same application answers to several names, write them all, the main one first:
+`UPLIFT_SHELTER_URL=https://www.example.com,https://shop.example.com`, then ask for the rules again.
+
 In another container, give the address to connect to: `--via=http://app:80` (or
 `UPLIFT_SHELTER_VIA`). With Docker, let the container write the rules when it starts, so that the key is never in your
 repository: `php bin/console uplift:shelter rules --server=caddy > /etc/caddy/shelter.caddy`, and

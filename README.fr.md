@@ -395,6 +395,9 @@ dossier hors du dossier public et d'une mise en ligne à l'autre, lisible par le
 partagé avec lui s'il tourne dans un autre conteneur. Pour voir le vrai site pendant qu'il est
 fermé, envoyez l'en-tête `X-Uplift-Shelter` avec le contenu du fichier `key`.
 
+Si la même application répond à plusieurs noms, écrivez-les tous, le principal d'abord :
+`UPLIFT_SHELTER_URL=https://www.exemple.fr,https://boutique.exemple.fr`, puis redemandez les règles.
+
 Dans un autre conteneur, donnez l'adresse à joindre : `--via=http://app:80` (ou
 `UPLIFT_SHELTER_VIA`). Avec Docker, laissez le conteneur écrire les règles à son démarrage, pour que la clé ne soit jamais
 dans votre dépôt : `php bin/console uplift:shelter rules --server=caddy > /etc/caddy/shelter.caddy`,

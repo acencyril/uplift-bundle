@@ -64,7 +64,7 @@ final class ShelterCommand extends Command
 
                     return Command::SUCCESS;
                 case 'rules':
-                    $output->write($shelter->rules((string) $input->getOption('server')), false, OutputInterface::OUTPUT_RAW);
+                    $output->write($shelter->rules((string) $input->getOption('server'), $this->policy->shelterUrl), false, OutputInterface::OUTPUT_RAW);
 
                     return Command::SUCCESS;
                 case 'check':

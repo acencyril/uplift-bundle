@@ -184,6 +184,25 @@ final class ShelterTest extends TestCase
         self::assertSame(2, $run('nothing')[0]);
     }
 
+    public function testTheOtherNamesOfTheSiteHaveTheirOwnCopy(): void
+    {
+        $shelter = new Shelter($this->dir.'/shelter');
+        $port = parse_url($this->url, \PHP_URL_PORT);
+        $shelter->prepare($this->url.', http://localhost:'.$port, $this->url);
+        $in = $this->dir.'/shelter/public';
+        self::assertFileExists($in.'/__uplift/index.html');
+        self::assertFileExists($in.'/__uplift.localhost/index.html');
+        foreach (['nginx', 'apache', 'caddy'] as $s) {
+            self::assertStringContainsString('__uplift.localhost', $shelter->rules($s, $this->url.',http://localhost:'.$port));
+        }
+        try {
+            $shelter->prepare($this->url.',http://a.test/nothing');
+            self::fail();
+        } catch (\RuntimeException $e) {
+            self::assertFileExists($in.'/__uplift/index.html');
+        }
+    }
+
     public function testTheSiteIsReachedBehindItsProxy(): void
     {
         $shelter = new Shelter($this->dir.'/shelter');

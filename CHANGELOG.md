@@ -15,6 +15,7 @@ versioning follows [SemVer](https://semver.org/).
   New: `UPLIFT_SHELTER`, `UPLIFT_SHELTER_URL`, `shelter_dir`.
 - `UPLIFT_SHELTER_PHP`: the published flaws of PHP itself (the PHP project's advisories) close the site
   too, without the ones of another server or of an extension that is not loaded. New: `php_advisories_url`.
+- `UPLIFT_SHELTER_URL` takes several addresses, for an application that answers to several names.
 - `--via` and `UPLIFT_SHELTER_VIA`: where to reach the site when the command runs in another container.
 
 ## [0.7.0-beta2] — 2026-12-30

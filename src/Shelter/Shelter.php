@@ -121,9 +121,50 @@ final class Shelter
         $this->open();
     }
 
-    /** Visits the site as anybody would, and keeps what it reads. The copy of before stays until this one is whole. */
-    public function prepare(string $url, string $via = ''): string
+    /**
+     * Visits the site as anybody would, and keeps what it reads. The copy of before stays until this one is whole.
+     *
+     * @param string $urls its address; several, separated by commas, when the same application answers to other names
+     */
+    public function prepare(string $urls, string $via = ''): string
     {
+        $said = $bad = [];
+        foreach (self::addresses($urls) as $i => $url) {
+            try {
+                $said[] = (0 === $i ? '' : $url.' : ').$this->copy($url, $via, 0 === $i ? '__uplift' : '__uplift.'.self::host($url));
+            } catch (\RuntimeException $e) {
+                $bad[] = (0 === $i ? '' : $url.' : ').$e->getMessage();
+            }
+        }
+        if ([] !== $bad) {
+            throw new \RuntimeException(implode("\n", [...$said, ...$bad]));
+        }
+
+        return implode("\n", $said);
+    }
+
+    /** @return non-empty-list<string> */
+    private static function addresses(string $urls): array
+    {
+        $out = array_values(array_unique(array_map(static fn (string $u): string => rtrim(trim($u), '/'), explode(',', $urls))));
+        foreach ($out as $u) {
+            if (!preg_match('#^https?://[A-Za-z0-9.-]+(?::\d+)?$#D', $u)) {
+                throw new \RuntimeException('Give the address of the site: --url=https://www.example.com, or UPLIFT_SHELTER_URL.');
+            }
+        }
+
+        return $out;
+    }
+
+    private static function host(string $url): string
+    {
+        return strtolower((string) parse_url($url, \PHP_URL_HOST));
+    }
+
+    private function copy(string $url, string $via, string $name): string
+    {
+        $this->seen = $this->pages = $this->files = [];
+        $this->asked = $this->bytes = 0;
         // behind a proxy, the site is asked where it is, as if it had been reached at its public address
         if ('' !== $via && !preg_match('#^https?://[A-Za-z0-9._-]+(:\d+)?$#D', $via = rtrim($via, '/'))) {
             throw new \RuntimeException('--via is the address to connect to, like http://app:80');
@@ -132,10 +173,8 @@ final class Shelter
         if ($this->closed()) {
             throw new \RuntimeException('The site is read-only right now: its copy is not made again.');
         }
-        if (!preg_match('#^(https?://[A-Za-z0-9.-]+(?::\d+)?)/?$#D', $url, $m)) {
-            throw new \RuntimeException('Give the address of the site: --url=https://www.example.com, or UPLIFT_SHELTER_URL.');
-        }
-        $this->base = $m[1];
+        $this->base = $url;
+        $count = '__uplift' === $name ? 'pages' : 'pages.'.substr($name, 9);
         $this->end = microtime(true) + self::SECONDS;
         $this->folder();
         $lock = fopen($this->dir.'/lock', 'c');
@@ -151,18 +190,18 @@ final class Shelter
             $home = $this->home();
             $this->visit($new, $home);
             $n = \count($this->pages);
-            $before = (int) @file_get_contents($this->dir.'/pages');
+            $before = (int) @file_get_contents($this->dir.'/'.$count);
             if ($n * 2 < $before) {
-                throw new \RuntimeException('Only '.$n.' pages read, '.$before.' the last time: the previous copy is kept. If this is expected, remove '.$this->dir.'/pages and run it again.');
+                throw new \RuntimeException('Only '.$n.' pages read, '.$before.' the last time: the previous copy is kept. If this is expected, remove '.$this->dir.'/'.$count.' and run it again.');
             }
             $this->write($new, 'uplift-closed.html', self::page());
-            $live = $this->dir.'/public/__uplift';
+            $live = $this->dir.'/public/'.$name;
             $old = $this->dir.'/public/old';
             if (is_dir($live) && !rename($live, $old) || !rename($new, $live)) {
                 throw new \RuntimeException('The new copy could not take the place of the previous one.');
             }
             self::remove($old);
-            $this->put('pages', $n."\n", 0o644);
+            $this->put($count, $n."\n", 0o644);
         } finally {
             self::remove($new);
             fclose($lock);
@@ -375,7 +414,7 @@ final class Shelter
     private static function name(string $path): ?string
     {
         $p = rawurldecode($path);
-        if ('' === $p || '/' !== $p[0] || \strlen($p) > 1000 || preg_match('#[\x00-\x1f\\\\]|/\.(?!well-known/)|//|/__uplift(/|$)#', $p)) {
+        if ('' === $p || '/' !== $p[0] || \strlen($p) > 1000 || preg_match('#[\x00-\x1f\\\\]|/\.(?!well-known/)|//|^/__uplift#', $p)) {
             return null;
         }
         foreach (explode('/', $p) as $part) {
@@ -487,8 +526,14 @@ final class Shelter
     }
 
     /** What the web server must be told, once. */
-    public function rules(string $server): string
+    public function rules(string $server, string $urls = ''): string
     {
+        // the other names of the same application have a copy of their own
+        $hosts = '' === $urls ? [] : array_map([self::class, 'host'], \array_slice(self::addresses($urls), 1));
+        $nginx = implode('', array_map(static fn (string $h): string => "\nif (\$host = \"$h\") { set \$uplift_copy __uplift.$h; }", $hosts));
+        $apache = implode('', array_map(static fn (string $h): string => "\nRewriteCond \"%{HTTP_HOST}\" \"^".preg_quote($h)."(:\\d+)?\$\" [NC]\nRewriteRule \"^\" \"-\" [E=UPLIFT_COPY:__uplift.$h]", $hosts));
+        $caddy = implode('', array_map(static fn (string $h): string => "\n    $h __uplift.$h", $hosts));
+        $skip = 4 + \count($hosts) + 1;
         $d = rtrim($this->dir, '/');
         $this->folder();
         $key = $this->key();
@@ -499,9 +544,10 @@ final class Shelter
                     set \$uplift_shelter 0;
                     if (-f $d/on) { set \$uplift_shelter 1; }
                     if (\$http_x_uplift_shelter = "$key") { set \$uplift_shelter 0; }
-                    if (\$uri ~ "^/__uplift/") { set \$uplift_shelter 0; }
-                    if (\$uplift_shelter) { rewrite ^ /__uplift\$uri last; }
-                    location ^~ /__uplift/ {
+                    if (\$uri ~ "^/__uplift") { set \$uplift_shelter 0; }
+                    set \$uplift_copy __uplift;$nginx
+                    if (\$uplift_shelter) { rewrite ^ /\$uplift_copy\$uri last; }
+                    location ^~ /__uplift {
                         internal;
                         root $d/public;
                         charset utf-8;
@@ -519,13 +565,14 @@ final class Shelter
                     RewriteEngine On
                     RewriteCond "$d/on" !-f [OR]
                     RewriteCond "%{HTTP:X-Uplift-Shelter}" "=$key"
-                    RewriteRule "^" "-" [S=4]
+                    RewriteRule "^" "-" [S=$skip]
+                    RewriteRule "^" "-" [E=UPLIFT_COPY:__uplift]$apache
                     RewriteCond "%{REQUEST_METHOD}" "!^(GET|HEAD)\$"
                     RewriteRule "^" "-" [R=503,L]
-                    RewriteCond "$d/public/__uplift%{REQUEST_URI}" -f
-                    RewriteRule "^" "$d/public/__uplift%{REQUEST_URI}" [L]
-                    RewriteCond "$d/public/__uplift%{REQUEST_URI}/index.html" -f
-                    RewriteRule "^" "$d/public/__uplift%{REQUEST_URI}/index.html" [L]
+                    RewriteCond "$d/public/%{ENV:UPLIFT_COPY}%{REQUEST_URI}" -f
+                    RewriteRule "^" "$d/public/%{ENV:UPLIFT_COPY}%{REQUEST_URI}" [L]
+                    RewriteCond "$d/public/%{ENV:UPLIFT_COPY}%{REQUEST_URI}/index.html" -f
+                    RewriteRule "^" "$d/public/%{ENV:UPLIFT_COPY}%{REQUEST_URI}/index.html" [L]
                     RewriteRule "^" "-" [R=503,L]
                     <If "-f '$d/on' && %{HTTP:X-Uplift-Shelter} != '$key'">
                         ErrorDocument 503 "<!doctype html><meta charset=utf-8><title>Maintenance</title><h1>This part of the site is under maintenance</h1><p>It will be back soon. <a href=/>Home</a></p><p lang=fr>Cette partie du site est en maintenance.</p>"
@@ -543,6 +590,9 @@ final class Shelter
             case 'caddy':
                 return <<<TXT
                     # Uplift, read-only mode. In the block of the site, before the rest. The same with FrankenPHP.
+                    map {host} {uplift_copy} { $caddy
+                        default __uplift
+                    }
                     @uplift_shelter {
                         file {
                             root $d
@@ -554,7 +604,7 @@ final class Shelter
                         header Cache-Control no-store
                         header X-Content-Type-Options nosniff
                         header Retry-After 3600
-                        root * $d/public/__uplift
+                        root * $d/public/{uplift_copy}
                         @uplift_page {
                             method GET HEAD
                             file {
@@ -563,6 +613,7 @@ final class Shelter
                         }
                         rewrite @uplift_page {file_match.relative}
                         file_server @uplift_page
+                        root * $d/public/__uplift
                         rewrite * /uplift-closed.html
                         method GET
                         file_server {
