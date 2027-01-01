@@ -92,7 +92,8 @@ final class ShelterCommand extends Command
     private function check(Shelter $shelter, OutputInterface $output): int
     {
         if ('off' === $this->policy->shelter) {
-            $output->writeln('UPLIFT_SHELTER is off: nothing is closed or opened.');
+            // turned off while the site was closed: it must not stay closed for ever
+            $output->writeln(null !== $shelter->follow([]) ? 'UPLIFT_SHELTER is off: the site is open again.' : 'UPLIFT_SHELTER is off: nothing closes the site.');
 
             return Command::SUCCESS;
         }

@@ -147,8 +147,14 @@ final class ShelterTest extends TestCase
         [$code] = $check(new RunResult(1, 'could not resolve host'), 'high');
         self::assertSame(1, $code);
         self::assertTrue($shelter->closed(), 'not checked is not repaired');
+        self::assertStringContainsString('open again', $check($audit('high'), 'off')[1]);
+        self::assertFalse($shelter->closed(), 'turned off while it was closed');
+        $check($audit('high'), 'high');
         self::assertStringContainsString('is back', $check($clean, 'high')[1]);
         self::assertFalse($shelter->closed());
+        $shelter->close(true);
+        $check($clean, 'off');
+        self::assertTrue($shelter->closed(), 'closed by hand, opened by hand');
     }
 
     public function testByHand(): void

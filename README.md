@@ -365,6 +365,8 @@ not answer, nothing moves. A site closed by hand is only opened by hand; a site 
 is not closed again for the same flaws. `check` repairs nothing: `uplift:apply`, or you, install
 the fix.
 
+`UPLIFT_SHELTER=off` turns it all off: the next `check` opens a site that a flaw had closed.
+
 The switch is a file in `shelter_dir` (`var/uplift/shelter` by default). Keep that directory
 outside the public folder and from one release to the next, readable by the web server, and
 shared with it when it runs in another container. To look at the real site while it is closed,

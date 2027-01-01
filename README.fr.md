@@ -377,6 +377,8 @@ répond pas, rien ne bouge. Un site fermé à la main se rouvre à la main ; un 
 ne se referme pas pour les mêmes failles. `check` ne répare rien : c'est `uplift:apply`, ou vous,
 qui installez le correctif.
 
+`UPLIFT_SHELTER=off` éteint tout : le prochain `check` rouvre un site qu'une faille avait fermé.
+
 L'interrupteur est un fichier dans `shelter_dir` (`var/uplift/shelter` par défaut). Gardez ce
 dossier hors du dossier public et d'une mise en ligne à l'autre, lisible par le serveur web, et
 partagé avec lui s'il tourne dans un autre conteneur. Pour voir le vrai site pendant qu'il est
